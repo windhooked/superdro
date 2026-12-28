@@ -336,11 +336,7 @@ static void handle_command(const char *json) {
             protocol_send_ack("arm", false, "invalid pitch");
             return;
         }
-        const machine_config_t *cfg = config_get_all();
-        int64_t num = (int64_t)(pitch * 10000.0f + 0.5f) * (int64_t)cfg->z_steps_per_rev;
-        int64_t den = (int64_t)(cfg->z_leadscrew_pitch_mm * 10000.0f + 0.5f)
-                      * (int64_t)cfg->spindle_counts_per_rev;
-        if (els_arm_threading(num, den, (uint8_t)starts, (uint8_t)start_idx)) {
+        if (els_arm_pitch(pitch, (uint8_t)starts, (uint8_t)start_idx)) {
             protocol_send_ack("arm", true, NULL);
         } else {
             protocol_send_ack("arm", false, "arm failed");
@@ -445,8 +441,7 @@ static void handle_command(const char *json) {
         int32_t starts = 1, start_idx = 0;
         json_get_int(json, "starts", &starts);
         json_get_int(json, "start_index", &start_idx);
-        uint32_t payload = ((uint32_t)(starts & 0xFF) << 8) | (uint32_t)(start_idx & 0xFF);
-        els_fsm_event(CMD_SET_STARTS, payload);
+        els_set_starts((uint8_t)starts, (uint8_t)start_idx);
         protocol_send_ack("set_starts", true, NULL);
 
     // reset_fault: {"cmd":"reset_fault"}

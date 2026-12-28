@@ -17,7 +17,7 @@ void        els_update(void);   // Core 0 hot loop — calls els_fsm_step + publ
 // Legacy single-axis threading API (protocol.c compatibility)
 bool        els_set_pitch(float pitch_mm);
 float       els_get_pitch(void);
-bool        els_engage(void);       // arms threading on first entry in thread table
+bool        els_engage(void);       // arms threading with the pitch and starts last set
 void        els_disengage(void);
 void        els_feed_hold(void);
 void        els_resume(void);
@@ -25,6 +25,10 @@ els_state_t els_get_state(void);
 int32_t     els_get_error(void);    // returns z_backlog (closest analog)
 
 // ---- Extended API ----
+// Set pitch and starts, then arm. Same thread as els_set_pitch() + els_engage().
+bool els_arm_pitch(float pitch_mm, uint8_t starts, uint8_t start_index);
+// For the next els_engage(). Setting a different pitch goes back to one start.
+void els_set_starts(uint8_t starts, uint8_t start_index);
 bool els_arm_threading(int64_t ratio_num, int64_t ratio_den,
                        uint8_t starts, uint8_t start_index);
 bool els_start_feed(uint32_t feed_um_per_rev, uint8_t axes);

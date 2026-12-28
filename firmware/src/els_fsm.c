@@ -369,6 +369,7 @@ static void __not_in_flash_func(process_command)(uint32_t word) {
         s_index_target = (int32_t)(
             (uint64_t)angle_tenths * c->spindle_counts_per_rev / 3600u);
         s_index_c_start = spindle_read_count();
+        spindle_index_check_start();
         stepper_enable(AXIS_C, true);
         els_ramp_engage(&s_c_ramp);
         s_state = ELS_STATE_INDEXING;
@@ -528,7 +529,10 @@ void __not_in_flash_func(els_fsm_step)(void) {
         // Hold: no steps, spindle may be running
         if (!thread_resume_ready()) break;
         s_resume_pending = false;
-        spindle_index_latch_clear();   // drop index faults from before the resume
+        if (spindle_index_fault()) {   // the angle can no longer be trusted
+            enter_fault(ELS_FAULT_INDEX_LOST);
+            break;
+        }
         follow_start(&s_slave[AXIS_Z].speed);
         s_state = ELS_STATE_THREADING_ENGAGED;
         advance_or_fault(AXIS_Z);

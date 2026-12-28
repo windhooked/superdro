@@ -74,7 +74,8 @@ See `docs/els-bring-up.md` for the full step-by-step procedure. This section is 
 ### Step 1 — Spindle encoder ring buffer
 - [ ] At 300 RPM, `spindle_read_rate_eps()` returns plausible value (within 5%)
 - [ ] Index pulse fires once per revolution
-- [ ] `spindle_index_fault()` triggers if index is lost for >2 revolutions
+- [ ] `spindle_index_fault()` triggers if index is lost for 1.5 revolutions while threading
+- [ ] No index fault when the spindle starts or changes speed
 
 ### Step 2 — Single-start threading (M3×0.5)
 - [ ] `els_set_pitch(0.5)` + `els_engage()` → state = THREADING_ARMED

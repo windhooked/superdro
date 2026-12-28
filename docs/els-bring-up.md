@@ -38,11 +38,14 @@
 
 **Procedure:**
 1. Spin spindle at steady ~300 RPM for 60 seconds.
-2. Manually block/glitch the index signal for one revolution (unplug briefly).
+2. Arm a thread, then change the spindle speed up and down while it runs. Also arm right after starting the spindle.
+3. Manually block/glitch the index signal for one revolution (unplug briefly) while threading.
 
 **Pass criteria:**
 - During steady spin: `index_latched` cycles true/false once per revolution; no `ELS_FAULT_INDEX_LOST` triggered.
+- Speed changes and starting the spindle: no `ELS_FAULT_INDEX_LOST`.
 - On glitch: firmware transitions to `ELS_STATE_FAULT` with `fault = ELS_FAULT_INDEX_LOST` within 1–2 revolutions.
+- If it faults on every thread within a turn or two, check `spindle_ppr` against the encoder, then look for lost counts.
 - After `{"cmd":"reset_fault"}`, system returns to `ELS_STATE_IDLE` cleanly.
 
 ---
@@ -79,7 +82,7 @@ make test
 - LA shows no double-pulses or missed pulses on GP8.
 - `z_backlog` in status stays 0 during engagement.
 
-**Fail indicators:** Z travel ≠ 10.0 mm → check `z_steps_per_mm` config, ratio computation in `els_engine_axis_init`. Backlog climbs → FIFO drain rate issue.
+**Fail indicators:** Z travel ≠ 10.0 mm → check `z_leadscrew_pitch_mm`, `z_steps_per_rev`, `z_belt_ratio` (motor turns per leadscrew turn) and `spindle_ppr`; ratio computation in `els_engine_axis_init`. Backlog climbs → FIFO drain rate issue.
 
 ---
 

@@ -196,8 +196,9 @@ void spindle_index_latch_clear(void);
 // Updated by spindle_update. Core 0 only. __not_in_flash_func.
 int8_t spindle_direction(void);
 
-// True if the last observed inter-index interval deviated from the
-// running average by more than SPINDLE_INDEX_FAULT_PCT percent.
+// True if an index pulse came more than 1% of a turn away from where the first one
+// was, or none came for a turn and a half. Measured in encoder counts, so it does not
+// depend on speed. spindle_index_check_start() starts afresh.
 // Must be checked by els_fsm_step. Core 0 only. __not_in_flash_func.
 bool spindle_index_fault(void);
 
@@ -609,7 +610,8 @@ uint32_t c_ramp_delta;
 float    c_steps_per_rev;    // VFD steps for one spindle revolution
 float    c_pulse_width_us;   // minimum VFD pulse width: 5.0 µs
 
-// Thread table (first N entries; extend as needed)
+// Entry 0 carries the ratio of the thread being cut, worked out from the pitch, leadscrew,
+// belt and encoder settings at each arm. The rest is unused, kept for the flash layout.
 uint16_t thread_table_count;
 struct {
     float    pitch_mm;
@@ -713,8 +715,8 @@ For N-start pass k: `spindle_arm_start_offset(k × PPR / N)`. Validation (`PPR %
     - CMD_CANCEL or E-stop exits to IDLE/FAULT
 
   Index-pulse sanity (running in all INDEXING ticks):
-    - Expected interval: (last 4 inter-index periods averaged)
-    - If new interval deviates > ±10%: set ELS_FAULT_INDEX_LOST → FAULT
+    - Expected position: a whole number of turns, in encoder counts, from the first index
+    - If more than 1% of a turn off, or missing for 1.5 turns: ELS_FAULT_INDEX_LOST → FAULT
 ```
 
 ---

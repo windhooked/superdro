@@ -30,6 +30,7 @@ int8_t   spindle_direction(void)     { return stub_dir; }
 bool     spindle_index_latched(void) { return stub_index; }
 void     spindle_index_latch_clear(void) { stub_index = false; }
 bool     spindle_index_fault(void)   { return stub_index_fault_flag; }
+void     spindle_index_check_start(void) {}
 void     spindle_arm_start_offset(uint32_t p) { (void)p; }
 float    spindle_read_rpm(void)      { return 300.0f; }
 void     spindle_init(void)          {}

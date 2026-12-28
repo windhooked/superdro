@@ -142,8 +142,11 @@ float    spindle_read_rpm(void)                 { return (float)rpm; }
 int8_t   spindle_direction(void)                { return rpm > 0 ? 1 : 0; }
 bool     spindle_index_latched(void)            { return idx_latched; }
 void     spindle_index_latch_clear(void)        { idx_latched = false; }
-bool     spindle_index_fault(void)              { return false; }
-void     spindle_arm_start_offset(uint32_t p)   { (void)p; idx_armed = true; idx_latched = false; }
+static bool idx_fault;
+static uint32_t armed_offset;
+bool     spindle_index_fault(void)              { return idx_fault; }
+void     spindle_index_check_start(void)        { idx_fault = false; }
+void     spindle_arm_start_offset(uint32_t p)   { armed_offset = p; idx_armed = true; idx_latched = false; idx_fault = false; }
 void     spindle_init(void)                     {}
 
 // ---- Inter-core FIFO ----
@@ -186,7 +189,7 @@ static void setup_unhomed(void) {
     memset(sim, 0, sizeof(sim));
     hand_mm[0] = hand_mm[1] = 0.0;
     scale_gain[0] = scale_gain[1] = 1.0;
-    rate_bias = 1.0; rate_noise = 0; srand(1);
+    rate_bias = 1.0; rate_noise = 0; srand(1); idx_fault = false;
     rpm = 0; idx_armed = idx_latched = false; fifo_full = false;
     spindle_t = (double)_mock_time_us;
     _mock_core_num = 0;
@@ -542,6 +545,72 @@ TEST(test_feed_follows_reversal) {
     assert(fabs(sim[AXIS_Z].pos - want) <= 1.5);
 }
 
+// Carriage travel per spindle turn must be the pitch, whatever the drive
+static void assert_pitch(double pitch) {
+    while (els_get_state() == ELS_STATE_THREADING_ARMED) tick();
+    int32_t from = spindle_cnt / CPR * CPR;
+    run_ms(6000);
+    assert(els_get_state() == ELS_STATE_THREADING_ENGAGED);
+    double turns = (double)(spindle_pos - from) / CPR;
+    assert(turns > 15);
+    double step = 1.0 / (double)config_get_all()->z_steps_per_mm;
+    assert(fabs(slide_mm(AXIS_Z) - turns * pitch) < 2.0 * step + 1e-4 * turns);
+    els_disengage();
+}
+
+TEST(test_pitch_is_right_with_any_belt) {
+    static const char *belt[] = {"1", "2", "0.5", "1.5", "3.3333", "1.63636"};
+    for (int i = 0; i < 6; i++) for (int path = 0; path < 2; path++) {
+        setup();
+        config_set("z_belt_ratio", belt[i]);
+        rpm = 180;
+        if (path == 0) send("{\"cmd\":\"arm\",\"pitch\":1.25}\n");
+        else { assert(els_set_pitch(1.25f)); assert(els_engage()); }
+        assert(els_get_state() == ELS_STATE_THREADING_ARMED);
+        assert_pitch(1.25);
+    }
+}
+
+TEST(test_changed_drive_settings_count_at_once) {
+    setup();
+    rpm = 180;
+    assert(els_arm_pitch(1.25f, 1, 0));
+    assert_pitch(1.25);
+    memset(sim, 0, sizeof(sim));
+    config_set("z_belt_ratio", "2");
+    config_set("z_leadscrew_pitch_mm", "5");
+    scales_update();
+    assert(els_engage());                  // e.g. the button, same pitch
+    assert_pitch(1.25);
+    assert(config_get_all()->thread_table_count == 1);
+}
+
+TEST(test_engage_repeats_the_same_start) {
+    setup();
+    rpm = 180;
+    assert(els_arm_pitch(1.0f, 4, 3));
+    assert(armed_offset == 3 * CPR / 4);
+    els_disengage();
+    assert(els_engage());
+    assert(armed_offset == 3 * CPR / 4);
+    els_disengage();
+    assert(els_set_pitch(1.5f) && els_engage());
+    assert(armed_offset == 0);
+}
+
+TEST(test_index_fault_stops_the_thread) {
+    for (int held = 0; held < 2; held++) {
+        setup();
+        engage_thread(1.0f, 120);
+        run_ms(500);
+        if (held) els_feed_hold();
+        idx_fault = true;
+        if (held) els_resume();            // must not carry on in the wrong groove
+        run_ms(1100);
+        assert(els_fsm_get_fault() == ELS_FAULT_INDEX_LOST);
+    }
+}
+
 // Direction may only change with the queue empty and clear of a step pulse, which
 // stepper_set_dir() above checks
 TEST(test_sudden_reversal_never_misdirects_a_step) {
@@ -805,6 +874,10 @@ int main(void) {
     RUN(test_spindle_speed_changes_while_threading);
     RUN(test_losing_step_after_lock_faults);
     RUN(test_feed_follows_reversal);
+    RUN(test_pitch_is_right_with_any_belt);
+    RUN(test_changed_drive_settings_count_at_once);
+    RUN(test_engage_repeats_the_same_start);
+    RUN(test_index_fault_stops_the_thread);
     RUN(test_sudden_reversal_never_misdirects_a_step);
     RUN(test_jog_stops_inside_the_limits);
     RUN(test_limits_follow_moves_by_hand);

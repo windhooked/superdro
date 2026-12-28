@@ -130,6 +130,89 @@ TEST(test_index_latch_with_offset) {
     assert(spindle_index_latched());
 }
 
+// ---- Index check ----
+
+// Turn n counts forward or back, with an index pulse one edge wide every `cpr` counts,
+// at `us` per 10 counts. Skips the index of turn number `missing`.
+static int32_t s_at;
+static void spin(int32_t n, int32_t cpr, uint32_t us, int32_t missing) {
+    int dir = n < 0 ? -1 : 1;
+    for (int32_t i = 0; i != n; i += dir) {
+        s_at += dir;
+        step(dir, s_at % cpr == 0 && s_at / cpr != missing);
+        if (i % 10 == 0) { _mock_time_us += us; spindle_update(); }
+    }
+    spindle_update();
+}
+static void check_start(void) {
+    s_at = 100;
+    spindle_arm_start_offset(0);
+}
+
+TEST(test_index_ok_at_changing_speed) {
+    check_start();
+    // Speeds jump by up to 30 times between turns, first turn included
+    static const uint32_t us[] = {600, 20, 300, 30, 25, 600, 20};
+    for (int i = 0; i < 7; i++) {
+        spin(4000, 4000, us[i], 0);
+        assert(!spindle_index_fault());
+    }
+    _mock_time_us += 60000000;             // stopped for a minute
+    spindle_update();
+    spin(8000, 4000, 100, 0);
+    assert(!spindle_index_fault());
+}
+
+TEST(test_index_ok_after_turning_back) {
+    check_start();
+    spin(9000, 4000, 50, 0);
+    spin(-6500, 4000, 50, 0);
+    spin(20, 4000, 50, 0);
+    spin(-20, 4000, 50, 0);
+    spin(17000, 4000, 50, 0);
+    assert(!spindle_index_fault());
+}
+
+TEST(test_index_missing) {
+    check_start();
+    spin(10000, 4000, 50, 3);              // index of turn 3 is due at 12000
+    assert(!spindle_index_fault());
+    spin(4500, 4000, 50, 3);
+    assert(spindle_index_fault());         // before the next one at 16000
+
+    check_start();                         // no index at all
+    spin(5900, 1 << 30, 50, 0);
+    assert(!spindle_index_fault());
+    spin(200, 1 << 30, 50, 0);
+    assert(spindle_index_fault());
+}
+
+TEST(test_index_glitch) {
+    check_start();
+    spin(9000, 4000, 50, 0);
+    step(+1, true);                        // a pulse where there should be none
+    step(+1, false);
+    spindle_update();
+    assert(spindle_index_fault());
+    spindle_index_latch_clear();
+    assert(spindle_index_fault());         // stays until the check is started again
+    spindle_index_check_start();
+    assert(!spindle_index_fault());
+}
+
+TEST(test_index_catches_wrong_ppr) {
+    check_start();
+    spin(4096 * 2 + 200, 4096, 50, 0);     // 1024-line encoder, configured as 1000
+    assert(spindle_index_fault());
+}
+
+TEST(test_index_catches_slow_count_loss) {
+    check_start();
+    int turns = 0;
+    while (!spindle_index_fault() && turns < 20) { spin(3990, 3990, 50, 0); turns++; }
+    assert(turns >= 4 && turns <= 6);      // 10 counts a turn, 40 allowed
+}
+
 int main(void) {
     memset(_mock_flash, 0xFF, sizeof(_mock_flash));
     config_load();
@@ -145,6 +228,12 @@ int main(void) {
     RUN(test_index_ignored_until_armed);
     RUN(test_index_latch);
     RUN(test_index_latch_with_offset);
+    RUN(test_index_ok_at_changing_speed);
+    RUN(test_index_ok_after_turning_back);
+    RUN(test_index_missing);
+    RUN(test_index_glitch);
+    RUN(test_index_catches_wrong_ppr);
+    RUN(test_index_catches_slow_count_loss);
     printf("All spindle tests passed!\n\n");
     return 0;
 }

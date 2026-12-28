@@ -6,10 +6,14 @@
 #include "pico/stdlib.h"
 #include <string.h>
 
-static float s_pitch_mm = 0.0f;
+static float   s_pitch_mm    = 0.0f;
+static uint8_t s_starts      = 1;     // multi-start settings for els_engage()
+static uint8_t s_start_index = 0;
 
 void els_init(void) {
-    s_pitch_mm = 0.0f;
+    s_pitch_mm    = 0.0f;
+    s_starts      = 1;
+    s_start_index = 0;
     els_fsm_init();
 }
 
@@ -26,6 +30,10 @@ bool els_set_pitch(float pitch_mm) {
     float max_steps_per_sec = pitch_mm * cfg->z_steps_per_mm
                               * (float)cfg->spindle_max_rpm / 60.0f;
     if (max_steps_per_sec > (float)cfg->z_max_step_rate) return false;
+    if (pitch_mm != s_pitch_mm) {
+        s_starts      = 1;      // a different thread
+        s_start_index = 0;
+    }
     s_pitch_mm = pitch_mm;
     return true;
 }
@@ -34,25 +42,36 @@ float els_get_pitch(void) {
     return s_pitch_mm;
 }
 
+// Z steps per spindle count for a pitch, as an exact ratio. Worked out from the present
+// settings every time, so that a changed belt, leadscrew or encoder always counts.
+static bool thread_ratio(float pitch_mm, int64_t *num, int64_t *den) {
+    const machine_config_t *cfg = config_get_all();
+    int64_t pitch = (int64_t)(pitch_mm * 10000.0f + 0.5f);
+    int64_t screw = (int64_t)(cfg->z_leadscrew_pitch_mm * 10000.0f + 0.5f);
+    int64_t belt  = (int64_t)(cfg->z_belt_ratio * 100000.0f + 0.5f);
+    *num = pitch * cfg->z_steps_per_rev * belt;
+    *den = screw * cfg->spindle_counts_per_rev * 100000;
+    return *num > 0 && *den > 0;
+}
+
 bool els_engage(void) {
     if (s_pitch_mm <= 0.0f) return false;
     if (els_fsm_get_state() != ELS_STATE_IDLE) return false;
 
-    // Use first matching thread table entry, or synthesize ratio from pitch
-    const machine_config_t *cfg = config_get_all();
-    for (uint16_t i = 0; i < cfg->thread_table_count; i++) {
-        if (cfg->thread_table[i].pitch_mm == s_pitch_mm) {
-            els_fsm_event(CMD_ARM_THREADING, i);
-            return els_fsm_get_state() != ELS_STATE_FAULT;
-        }
-    }
+    int64_t num, den;
+    if (!thread_ratio(s_pitch_mm, &num, &den)) return false;
+    return els_arm_threading(num, den, s_starts, s_start_index);
+}
 
-    // Fallback: synthesize ratio directly from pitch
-    int64_t num = (int64_t)(s_pitch_mm * 10000.0f + 0.5f)
-                  * cfg->z_steps_per_rev;
-    int64_t den = (int64_t)(cfg->z_leadscrew_pitch_mm * 10000.0f + 0.5f)
-                  * cfg->spindle_counts_per_rev;
-    return els_arm_threading(num, den, 1, 0);
+void els_set_starts(uint8_t starts, uint8_t start_index) {
+    s_starts      = starts ? starts : 1;
+    s_start_index = start_index;
+}
+
+bool els_arm_pitch(float pitch_mm, uint8_t starts, uint8_t start_index) {
+    if (!els_set_pitch(pitch_mm)) return false;
+    els_set_starts(starts, start_index);
+    return els_engage();
 }
 
 void els_disengage(void) {
@@ -81,16 +100,14 @@ bool els_arm_threading(int64_t ratio_num, int64_t ratio_den,
     if (ratio_num <= 0 || ratio_den <= 0) return false;
     if (els_fsm_get_state() != ELS_STATE_IDLE) return false;
 
-    // Populate dynamic slot at the end of the thread table (or slot 0 if empty)
+    // Slot 0 carries the ratio to Core 0. The rest of the table is not used.
+    const uint16_t slot = 0;
     machine_config_t *cfg = config_get_mutable();
-    uint16_t slot = (cfg->thread_table_count < 64)
-                    ? cfg->thread_table_count : 63;
     cfg->thread_table[slot].pitch_mm  = s_pitch_mm;
     cfg->thread_table[slot].ratio_num = ratio_num;
     cfg->thread_table[slot].ratio_den = ratio_den;
     cfg->thread_table[slot].starts    = starts ? starts : 1;
-    if (slot == cfg->thread_table_count && cfg->thread_table_count < 64)
-        cfg->thread_table_count++;
+    cfg->thread_table_count = 1;
 
     // Configure starts + offset before arming so CMD_ARM_THREADING reads them
     uint32_t starts_payload = ((uint32_t)(starts ? starts : 1u) << 8)

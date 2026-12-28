@@ -72,7 +72,8 @@ typedef struct {
     float    c_steps_per_rev;           // default: 10000
     float    c_pulse_width_us;          // default: 5.0 µs (VFD opto min)
 
-    // ELS — thread table (precomputed GCD-reduced ratios)
+    // ELS — ratio of the thread being cut, in entry 0 (see els_arm_threading). The
+    // other entries are unused, kept for the flash layout.
     uint16_t thread_table_count;
     struct {
         float    pitch_mm;

@@ -9,7 +9,6 @@
 
 #define SPINDLE_RING_SIZE   256u
 #define SYS_HZ              125000000u
-#define INDEX_FAULT_PCT     10u
 #define RATE_EMA_SHIFT      3u          // alpha = 1/8
 
 // DMA ring — must be aligned to its own byte size for ring-wrap to work
@@ -27,8 +26,10 @@ static volatile uint32_t g_rate_eps  = 0;   // edges/sec EMA
 static uint8_t  g_prev_i           = 0;
 static bool     g_index_latched    = false;
 static bool     g_index_fault_flag = false;
-static uint32_t g_index_interval_ema   = 0;
-static uint32_t g_last_index_time_us   = 0;
+static bool     g_index_ref_valid  = false;
+static int32_t  g_index_ref        = 0;     // count at the first index of this check
+static int32_t  g_index_last       = 0;     // count at the last good index, or at the start
+static int8_t   g_edge_dir         = 0;     // direction of the last edge
 
 // Multi-start sync
 static bool     g_waiting_index  = false;
@@ -38,6 +39,24 @@ static uint32_t g_offset_remain  = 0;
 // Rate measurement
 static uint32_t g_last_update_us = 0;
 static uint32_t g_edges_since_last = 0;
+
+// The index must come at the same count every revolution, whatever the speed.
+// Counting from the first one also catches slow loss of counts.
+static void __not_in_flash_func(check_index)(int32_t cpr) {
+    // Going backwards, the other end of the pulse is seen
+    if (g_edge_dir <= 0) return;
+    if (!g_index_ref_valid) {
+        g_index_ref_valid = true;
+        g_index_ref       = g_count;
+    }
+    int32_t off = (int32_t)((uint32_t)g_count - (uint32_t)g_index_ref) % cpr;
+    if (off < 0) off += cpr;
+    if (off > cpr / 2) off = cpr - off;
+
+    int32_t tolerance = cpr / 100 > 8 ? cpr / 100 : 8;
+    if (off > tolerance) g_index_fault_flag = true;
+    else                 g_index_last = g_count;
+}
 
 void spindle_init(void) {
     const machine_config_t *cfg = config_get_all();
@@ -75,6 +94,7 @@ int32_t __not_in_flash_func(spindle_update)(void) {
     uint32_t widx  = ring_write_idx() & (SPINDLE_RING_SIZE - 1);
     uint32_t now   = time_us_32();
     int32_t  delta = 0;
+    int32_t  cpr   = (int32_t)config_get_all()->spindle_counts_per_rev;
 
     // 8x8 LUT for 4x quadrature decode on bits [1:0]
     static const int8_t lut[4][4] = {
@@ -98,6 +118,7 @@ int32_t __not_in_flash_func(spindle_update)(void) {
         int8_t d = lut[prev_ab][new_ab];
         if (d != 0) {
             g_count += d;
+            g_edge_dir = d;
             delta   += d;
             g_edges_since_last++;
 
@@ -113,21 +134,7 @@ int32_t __not_in_flash_func(spindle_update)(void) {
 
         // Index pulse detection (rising edge of I)
         if (new_i && !g_prev_i) {
-            uint32_t interval = now - g_last_index_time_us;
-            g_last_index_time_us = now;
-
-            // Index interval fault detection
-            if (g_index_interval_ema > 0) {
-                uint32_t dev = (interval > g_index_interval_ema)
-                    ? interval - g_index_interval_ema
-                    : g_index_interval_ema - interval;
-                if (dev * 100u / g_index_interval_ema > INDEX_FAULT_PCT) {
-                    g_index_fault_flag = true;
-                }
-            }
-            g_index_interval_ema = g_index_interval_ema
-                - (g_index_interval_ema >> RATE_EMA_SHIFT)
-                + (interval >> RATE_EMA_SHIFT);
+            if (cpr > 0) check_index(cpr);
 
             if (g_waiting_index) {
                 g_waiting_index = false;
@@ -141,6 +148,11 @@ int32_t __not_in_flash_func(spindle_update)(void) {
 
         g_prev_i = new_i;
         prev_ab  = new_ab;
+    }
+
+    // Missing index: a turn and a half without one
+    if (cpr > 0 && (int32_t)((uint32_t)g_count - (uint32_t)g_index_last) > cpr + cpr / 2) {
+        g_index_fault_flag = true;
     }
 
     // Update direction
@@ -185,8 +197,13 @@ bool __not_in_flash_func(spindle_index_latched)(void) {
 }
 
 void __not_in_flash_func(spindle_index_latch_clear)(void) {
-    g_index_latched    = false;
+    g_index_latched = false;
+}
+
+void __not_in_flash_func(spindle_index_check_start)(void) {
     g_index_fault_flag = false;
+    g_index_ref_valid  = false;
+    g_index_last       = g_count;
 }
 
 bool __not_in_flash_func(spindle_index_fault)(void) {
@@ -198,7 +215,7 @@ void __not_in_flash_func(spindle_arm_start_offset)(uint32_t pulses) {
     g_waiting_offset = false;
     g_offset_remain  = pulses;
     g_index_latched  = false;
-    g_index_fault_flag = false;
+    spindle_index_check_start();
 }
 
 float spindle_read_rpm(void) {

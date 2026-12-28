@@ -15,5 +15,6 @@ int8_t   spindle_direction(void)              { return 1; }
 bool     spindle_index_latched(void)          { return false; }
 void     spindle_index_latch_clear(void)      {}
 bool     spindle_index_fault(void)            { return false; }
+void     spindle_index_check_start(void) {}
 void     spindle_arm_start_offset(uint32_t p) { (void)p; }
 void     spindle_init(void)                   {}

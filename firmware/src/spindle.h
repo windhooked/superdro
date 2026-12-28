@@ -33,7 +33,13 @@ bool spindle_index_latched(void);
 // Core 0 only. __not_in_flash_func.
 void spindle_index_latch_clear(void);
 
-// True if last inter-index interval deviated >10% from EMA (glitch or missing pulse).
+// Start checking the index pulse afresh from here. Also done by
+// spindle_arm_start_offset(). Core 0 only. __not_in_flash_func.
+void spindle_index_check_start(void);
+
+// True if, since the check started, an index pulse came more than 1% of a turn from
+// where the first one was, or none came for a turn and a half. Means a glitch, a lost
+// index, lost counts or a wrong spindle_ppr. Does not depend on spindle speed.
 // Core 0 only. __not_in_flash_func.
 bool spindle_index_fault(void);
 
