@@ -388,8 +388,11 @@ static void handle_command(const char *json) {
 
     // reset_fault: {"cmd":"reset_fault"}
     } else if (strcmp(cmd, "reset_fault") == 0) {
-        els_reset_fault();
-        protocol_send_ack("reset_fault", true, NULL);
+        if (els_reset_fault()) {
+            protocol_send_ack("reset_fault", true, NULL);
+        } else {
+            protocol_send_ack("reset_fault", false, "E-stop still pressed");
+        }
 
     } else {
         protocol_send_ack(cmd, false, "unknown command");

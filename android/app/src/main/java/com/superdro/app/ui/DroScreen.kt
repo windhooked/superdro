@@ -16,6 +16,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.superdro.app.model.UnitMode
 import com.superdro.app.model.XDisplayMode
+import com.superdro.app.model.alarmMessage
 import com.superdro.app.serial.ConnectionState
 import com.superdro.app.viewmodel.DroViewModel
 
@@ -96,15 +97,29 @@ fun DroScreen(viewModel: DroViewModel) {
             }
         }
 
-        // State indicator
-        if (machineState.state == "alarm") {
-            Text(
-                text = "ALARM",
-                color = DroRed,
-                fontSize = 24.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.align(Alignment.BottomCenter)
-            )
+        // Alarm message + reset
+        machineState.alarmMessage()?.let { message ->
+            Row(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .background(DarkBackground, RoundedCornerShape(8.dp))
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = message,
+                    color = DroRed,
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                TextButton(
+                    onClick = { viewModel.resetAlarm() },
+                    colors = ButtonDefaults.textButtonColors(containerColor = ButtonBg)
+                ) {
+                    Text("RESET", color = Color.White, fontSize = 18.sp)
+                }
+            }
         }
     }
 

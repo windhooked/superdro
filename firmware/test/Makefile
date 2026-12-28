@@ -5,11 +5,12 @@ LDFLAGS = -lm
 SRC_DIR = ../src
 MOCK_SRCS = mock_flash.c
 MOCK_SPINDLE = mock_spindle.c
+MOCK_SAFETY = mock_safety.c
 ELS_SRCS = $(SRC_DIR)/els_engine.c $(SRC_DIR)/els_ramp.c
 FSM_SRCS = $(SRC_DIR)/els_fsm.c $(ELS_SRCS)
 TESTS = test_config test_protocol test_encoder test_stepper test_els \
         test_bresenham test_ramp test_ratio test_softlimit test_fsm test_multistart \
-        test_spindle test_status
+        test_spindle test_status test_estop
 
 .PHONY: all clean test
 
@@ -25,7 +26,7 @@ test_config: test_config.c $(SRC_DIR)/config.c $(MOCK_SRCS)
 
 FSM_SRCS = $(SRC_DIR)/els_fsm.c $(ELS_SRCS)
 
-test_protocol: test_protocol.c $(SRC_DIR)/protocol.c $(SRC_DIR)/els.c $(SRC_DIR)/stepper.c $(SRC_DIR)/config.c $(FSM_SRCS) $(MOCK_SRCS) $(MOCK_SPINDLE) mock_encoder.c
+test_protocol: test_protocol.c $(SRC_DIR)/protocol.c $(SRC_DIR)/els.c $(SRC_DIR)/stepper.c $(SRC_DIR)/config.c $(FSM_SRCS) $(MOCK_SRCS) $(MOCK_SPINDLE) $(MOCK_SAFETY) mock_encoder.c
 	$(CC) $(CFLAGS) -o $@ $^ $(LDFLAGS)
 
 test_encoder: test_encoder.c $(SRC_DIR)/encoder.c $(SRC_DIR)/config.c $(MOCK_SRCS)
@@ -34,7 +35,7 @@ test_encoder: test_encoder.c $(SRC_DIR)/encoder.c $(SRC_DIR)/config.c $(MOCK_SRC
 test_stepper: test_stepper.c $(SRC_DIR)/stepper.c $(SRC_DIR)/config.c $(MOCK_SRCS)
 	$(CC) $(CFLAGS) -o $@ $^ $(LDFLAGS)
 
-test_els: test_els.c $(SRC_DIR)/els.c $(SRC_DIR)/stepper.c $(SRC_DIR)/config.c $(FSM_SRCS) $(MOCK_SRCS) $(MOCK_SPINDLE)
+test_els: test_els.c $(SRC_DIR)/els.c $(SRC_DIR)/stepper.c $(SRC_DIR)/config.c $(FSM_SRCS) $(MOCK_SRCS) $(MOCK_SPINDLE) $(MOCK_SAFETY)
 	$(CC) $(CFLAGS) -o $@ $^ $(LDFLAGS)
 
 test_bresenham: test_bresenham.c $(ELS_SRCS) $(SRC_DIR)/config.c $(MOCK_SRCS)
@@ -58,7 +59,10 @@ test_multistart: test_multistart.c
 test_spindle: test_spindle.c $(SRC_DIR)/spindle.c $(SRC_DIR)/config.c $(MOCK_SRCS)
 	$(CC) $(CFLAGS) -o $@ $^ $(LDFLAGS)
 
-test_status: test_status.c $(SRC_DIR)/status.c $(SRC_DIR)/protocol.c $(SRC_DIR)/encoder.c $(SRC_DIR)/els.c $(SRC_DIR)/stepper.c $(SRC_DIR)/config.c $(FSM_SRCS) $(MOCK_SRCS) $(MOCK_SPINDLE)
+test_status: test_status.c $(SRC_DIR)/status.c $(SRC_DIR)/protocol.c $(SRC_DIR)/encoder.c $(SRC_DIR)/els.c $(SRC_DIR)/stepper.c $(SRC_DIR)/config.c $(FSM_SRCS) $(MOCK_SRCS) $(MOCK_SPINDLE) $(MOCK_SAFETY)
+	$(CC) $(CFLAGS) -o $@ $^ $(LDFLAGS)
+
+test_estop: test_estop.c $(SRC_DIR)/safety.c $(SRC_DIR)/status.c $(SRC_DIR)/protocol.c $(SRC_DIR)/encoder.c $(SRC_DIR)/els.c $(SRC_DIR)/stepper.c $(SRC_DIR)/config.c $(FSM_SRCS) $(MOCK_SRCS) $(MOCK_SPINDLE)
 	$(CC) $(CFLAGS) -o $@ $^ $(LDFLAGS)
 
 clean:

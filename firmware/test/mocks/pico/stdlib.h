@@ -29,7 +29,10 @@ static inline void sleep_us(uint64_t us) { (void)us; }
 static inline void gpio_init(uint gpio) { (void)gpio; }
 static inline void gpio_set_dir(uint gpio, bool out) { (void)gpio; (void)out; }
 static inline void gpio_pull_up(uint gpio) { (void)gpio; }
-static inline bool gpio_get(uint gpio) { (void)gpio; return true; /* not pressed */ }
+
+// GPIO inputs: pulled up unless a test pulls the pin low
+extern uint32_t _mock_gpio_low_mask;
+static inline bool gpio_get(uint gpio) { return !(_mock_gpio_low_mask & (1u << gpio)); }
 static inline void gpio_set_function(uint gpio, uint fn) { (void)gpio; (void)fn; }
 
 // GPIO output state tracking (defined in mock_flash.c)
@@ -45,9 +48,11 @@ static inline void gpio_put(uint gpio, bool value) {
 #define GPIO_FUNC_PIO1 7
 
 typedef void (*gpio_irq_callback_t)(uint gpio, uint32_t events);
+extern gpio_irq_callback_t _mock_gpio_irq_cb;
 static inline void gpio_set_irq_enabled_with_callback(uint gpio, uint32_t events,
     bool enabled, gpio_irq_callback_t cb) {
-    (void)gpio; (void)events; (void)enabled; (void)cb;
+    (void)gpio; (void)events; (void)enabled;
+    _mock_gpio_irq_cb = cb;   // one callback per core, shared by all pins
 }
 
 // Time helpers

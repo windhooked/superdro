@@ -114,4 +114,26 @@ class ProtocolTest {
     fun `configListCommand generates correct JSON`() {
         assertEquals("""{"cmd":"config_list"}""", Protocol.configListCommand())
     }
+
+    @Test
+    fun `parseStatus reads estop and fault`() {
+        val json = """{"pos":{"x":0.0,"z":0.0},"rpm":0,"state":"alarm","fh":false,"els_state":"fault","els_fault":"estop","estop":true}"""
+        val state = Protocol.parseStatus(json)
+        assertNotNull(state)
+        assertTrue(state!!.estop)
+        assertEquals("estop", state.fault)
+    }
+
+    @Test
+    fun `parseStatus defaults to no estop and no fault`() {
+        val state = Protocol.parseStatus("""{"pos":{"x":0.0,"z":0.0},"rpm":0,"state":"idle"}""")
+        assertNotNull(state)
+        assertFalse(state!!.estop)
+        assertEquals("none", state.fault)
+    }
+
+    @Test
+    fun `resetFaultCommand generates correct JSON`() {
+        assertEquals("""{"cmd":"reset_fault"}""", Protocol.resetFaultCommand())
+    }
 }

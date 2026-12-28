@@ -44,9 +44,11 @@
 - [ ] Config survives Pico W power cycle
 
 ## Safety
-- [ ] E-stop triggers ALARM state on tablet display
+- [ ] E-stop triggers ALARM state on tablet display, also when idle
+- [ ] RESET is refused while the E-stop is still pressed
+- [ ] Turning the spindle does not trigger the E-stop
 - [ ] LED blinks fast during alarm, slow heartbeat normally
-- [ ] Releasing E-stop allows alarm clear
+- [ ] Releasing the E-stop and pressing RESET clears the alarm; no axis moves
 
 ## Edge Cases
 - [ ] App handles malformed JSON from Pico gracefully

@@ -35,6 +35,10 @@ bool _mock_tx_fifo_full[4] = {false};
 // Mock GPIO output state
 bool _mock_gpio_state[32] = {false};
 
+// Mock GPIO inputs and interrupt callback
+uint32_t _mock_gpio_low_mask = 0;
+void (*_mock_gpio_irq_cb)(unsigned int gpio, uint32_t events) = 0;
+
 // Mock serial input
 const char *_mock_rx_input = 0;
 

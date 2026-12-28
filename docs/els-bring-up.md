@@ -55,7 +55,7 @@ cd firmware/test
 make test
 ```
 
-**Pass criteria:** All 13 test suites exit 0:
+**Pass criteria:** All 14 test suites exit 0:
 - `test_bresenham`: zero drift at 50+ ratios over 1M edges
 - `test_ramp`: trapezoidal profile, idle after disengage
 - `test_ratio`: GCD reduction, invalid ratio rejection, PPR divisibility
@@ -158,7 +158,7 @@ make test
 **Pass criteria:**
 - All 10 FSM states are reachable and correctly reported in `els_state` field.
 - Physical buttons (GP15 engage, GP16 feed-hold) produce identical transitions to JSON commands.
-- E-stop (GP14) from any engaged state → `ELS_FAULT_ESTOP` immediately; UI shows fault.
+- E-stop (GP14) from any state, including idle → `ELS_FAULT_ESTOP` immediately; UI shows fault.
 
 ---
 

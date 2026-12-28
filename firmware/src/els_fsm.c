@@ -46,11 +46,16 @@ static els_status_t *s_status_back  = &s_status_bufs[1];
 // ---- Helpers ----
 
 static void __not_in_flash_func(enter_fault)(els_fault_code_t code) {
+    bool was_idle = (s_state == ELS_STATE_IDLE);
     s_state = ELS_STATE_FAULT;
     s_fault = code;
-    stepper_stop(AXIS_Z);
-    stepper_stop(AXIS_X);
-    stepper_stop(AXIS_C);
+    // Nothing is stepping in IDLE, and stepper_stop() re-initialises the PIO,
+    // which can put a pulse on the C-axis output (it has no enable line)
+    if (!was_idle) {
+        stepper_stop(AXIS_Z);
+        stepper_stop(AXIS_X);
+        stepper_stop(AXIS_C);
+    }
     stepper_enable(AXIS_Z, false);
     stepper_enable(AXIS_X, false);
 }
@@ -215,7 +220,8 @@ static void __not_in_flash_func(process_command)(uint32_t word) {
         break;
 
     case CMD_RESET_FAULT:
-        if (s_state == ELS_STATE_FAULT) {
+        // Refused while the E-stop is still pressed
+        if (s_state == ELS_STATE_FAULT && safety_alarm_clear()) {
             s_fault = ELS_FAULT_NONE;
             s_state = ELS_STATE_IDLE;
         }
@@ -264,9 +270,9 @@ void __not_in_flash_func(els_fsm_step)(void) {
         process_command(multicore_fifo_pop_blocking());
     }
 
-    // E-stop guard (any state)
-    if (safety_estop_active() && s_state != ELS_STATE_IDLE &&
-                                  s_state != ELS_STATE_FAULT) {
+    // E-stop guard (any state, including IDLE, so that motion commands are
+    // refused until the operator resets)
+    if (safety_estop_active() && s_state != ELS_STATE_FAULT) {
         enter_fault(ELS_FAULT_ESTOP);
         return;
     }

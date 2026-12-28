@@ -39,7 +39,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        viewModel.connect()
+        viewModel.autoConnect()
     }
 
     override fun onDestroy() {

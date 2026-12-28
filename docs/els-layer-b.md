@@ -565,7 +565,8 @@ void els_jog_stop(stepper_axis_t axis);
 bool els_index_to(uint16_t angle_tenths);
 
 // Reset from FAULT state. Must be called explicitly by user; not automatic.
-void els_reset_fault(void);
+// Also clears the E-stop latch. Returns false while the E-stop is still pressed.
+bool els_reset_fault(void);
 
 // Publish current status snapshot (call from Core 0 after els_update).
 void els_status_publish(void);

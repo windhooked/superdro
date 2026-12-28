@@ -43,6 +43,7 @@ uint stepper_fifo_free(stepper_axis_t a)        { (void)a; return 4; }
 
 // Safety stub
 bool safety_estop_active(void) { return false; }
+bool safety_alarm_clear(void)  { return true; }
 
 // Multicore stub
 bool multicore_fifo_rvalid(void) { return false; }

@@ -18,7 +18,9 @@ object Protocol {
                 zPosMm = pos.getDouble("z").toFloat(),
                 rpm = obj.getDouble("rpm").toFloat(),
                 state = obj.optString("state", "idle"),
-                feedHold = obj.optBoolean("fh", false)
+                feedHold = obj.optBoolean("fh", false),
+                estop = obj.optBoolean("estop", false),
+                fault = obj.optString("els_fault", "none")
             )
         } catch (_: Exception) {
             null
@@ -30,6 +32,9 @@ object Protocol {
 
     fun presetCommand(axis: String, value: Float): String =
         """{"cmd":"preset","axis":"$axis","value":$value}"""
+
+    fun resetFaultCommand(): String =
+        """{"cmd":"reset_fault"}"""
 
     fun configGetCommand(key: String): String =
         """{"cmd":"config_get","key":"$key"}"""

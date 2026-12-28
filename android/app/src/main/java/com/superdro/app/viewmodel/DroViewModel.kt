@@ -39,8 +39,16 @@ class DroViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun connect() = serialManager.connect()
+    /** Connect if not already connected. Called whenever the app comes to the front. */
+    fun autoConnect() = serialManager.connect(userInitiated = false)
+
+    /** The operator asked to connect: start over, and ask for permission again if needed. */
+    fun connect() = serialManager.connect(userInitiated = true)
     fun disconnect() = serialManager.disconnect()
+
+    fun resetAlarm() {
+        serialManager.send(Protocol.resetFaultCommand())
+    }
 
     fun zeroAxis(axis: String) {
         serialManager.send(Protocol.zeroCommand(axis))

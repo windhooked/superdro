@@ -25,8 +25,9 @@ static uint32_t led_last_ms;
 static bool led_on;
 
 static void estop_isr(uint gpio, uint32_t events) {
-    (void)gpio;
     (void)events;
+    // The SDK keeps one GPIO callback per core, shared by every pin
+    if (gpio != PIN_ESTOP) return;
     estop_triggered = true;
     alarm_state = true;
 }
@@ -89,12 +90,11 @@ bool safety_alarm_active(void) {
 
 bool safety_alarm_clear(void) {
     // Only clear if E-stop is released (pin high = not active)
-    if (gpio_get(PIN_ESTOP)) {
-        estop_triggered = false;
-        alarm_state = false;
-        return true;
-    }
-    return false;
+    if (!gpio_get(PIN_ESTOP)) return false;
+    estop_triggered = false;
+    alarm_state = false;
+    // Pressed again while clearing: safety_estop_active() re-latches from the pin
+    return !safety_estop_active();
 }
 
 static void debounce_update(button_t *btn) {

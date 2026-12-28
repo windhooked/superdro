@@ -31,7 +31,7 @@ bool els_start_feed(uint32_t feed_um_per_rev, uint8_t axes);
 bool els_jog_start(stepper_axis_t axis, int8_t direction);
 void els_jog_stop(stepper_axis_t axis);
 bool els_index_to(uint16_t angle_tenths);
-void els_reset_fault(void);
+bool els_reset_fault(void);    // false if still faulted (E-stop pressed)
 
 // Status (Core 1 reads)
 const els_status_t *els_status_read(void);

@@ -437,7 +437,7 @@ func (m *Manager) handleSimCommand(cmd json.RawMessage) {
 
 	var ack json.RawMessage
 	switch parsed.Cmd {
-	case "zero", "preset", "config_save", "config_set":
+	case "zero", "preset", "config_save", "config_set", "reset_fault":
 		ack, _ = json.Marshal(map[string]interface{}{
 			"ack": parsed.Cmd,
 			"ok":  true,

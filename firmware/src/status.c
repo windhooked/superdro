@@ -17,7 +17,7 @@ void status_build(status_snapshot_t *out, const els_status_t *els) {
         .x_pos_mm      = x_axis_read().position_mm,
         .z_pos_mm      = z_axis_read().position_mm,
         .rpm           = els->spindle_rpm,
-        .state         = machine_state(els->state),
+        .state         = els->estop ? STATE_ALARM : machine_state(els->state),
         .feed_hold     = (els->state == ELS_STATE_THREADING_HOLD),
         .estop         = els->estop,
         .pitch_mm      = els_get_pitch(),

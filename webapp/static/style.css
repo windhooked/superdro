@@ -425,6 +425,10 @@ body {
     text-shadow: 0 0 8px rgba(232, 17, 35, 0.4);
 }
 
+#alarm-banner .btn {
+    margin-left: 16px;
+}
+
 .hidden {
     display: none !important;
 }

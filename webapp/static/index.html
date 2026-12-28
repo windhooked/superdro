@@ -302,7 +302,10 @@
     </div>
 
     <!-- Alarm banner -->
-    <div id="alarm-banner" class="hidden">ALARM</div>
+    <div id="alarm-banner" class="hidden">
+        <span id="alarm-text">ALARM</span>
+        <button class="btn btn-small" onclick="resetAlarm()">RESET</button>
+    </div>
 
     <!-- Preset dialog -->
     <div id="preset-overlay" class="dialog-overlay hidden" onclick="cancelPreset()">

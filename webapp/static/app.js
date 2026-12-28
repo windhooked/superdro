@@ -243,6 +243,8 @@ function handleStatus(msg) {
     state.rpm = msg.rpm;
     state.machineState = msg.state;
     state.feedHold = msg.fh;
+    state.estop = !!msg.estop;
+    state.elsFault = msg.els_fault || 'none';
 
     // ELS fields (present when state === 'threading')
     if (msg.pitch !== undefined) {
@@ -300,6 +302,18 @@ function setActiveAxis(axis) {
         });
         activeAxisTimer = null;
     }, ZOOM_TIMEOUT);
+}
+
+function alarmText() {
+    if (state.estop) return 'E-STOP: release the button, then reset';
+    if (state.elsFault && state.elsFault !== 'none') {
+        return 'ALARM: ' + state.elsFault.replace(/_/g, ' ').toUpperCase();
+    }
+    return 'ALARM';
+}
+
+function resetAlarm() {
+    sendCommand({ cmd: 'reset_fault' });
 }
 
 function handleAck(msg) {
@@ -372,6 +386,7 @@ function updateDRO() {
     const alarm = document.getElementById('alarm-banner');
     if (state.machineState === 'alarm') {
         alarm.classList.remove('hidden');
+        document.getElementById('alarm-text').textContent = alarmText();
     } else {
         alarm.classList.add('hidden');
     }

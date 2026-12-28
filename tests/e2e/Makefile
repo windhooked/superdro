@@ -12,7 +12,7 @@ MOCK_SRC = ../../firmware/test
 SIM_SRCS = $(FW_SRC)/config.c $(FW_SRC)/protocol.c $(FW_SRC)/encoder.c \
     $(FW_SRC)/els.c $(FW_SRC)/els_fsm.c $(FW_SRC)/els_engine.c $(FW_SRC)/els_ramp.c \
     $(FW_SRC)/stepper.c \
-    $(MOCK_SRC)/mock_flash.c $(MOCK_SRC)/mock_spindle.c
+    $(MOCK_SRC)/mock_flash.c $(MOCK_SRC)/mock_spindle.c $(MOCK_SRC)/mock_safety.c
 
 firmware_sim: firmware_sim.c $(SIM_SRCS)
 	$(CC) $(CFLAGS) -o $@ $^ $(LDFLAGS)

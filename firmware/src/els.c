@@ -122,8 +122,9 @@ bool els_index_to(uint16_t angle_tenths) {
     return els_fsm_get_state() != ELS_STATE_FAULT;
 }
 
-void els_reset_fault(void) {
+bool els_reset_fault(void) {
     els_fsm_event(CMD_RESET_FAULT, 0);
+    return els_fsm_get_state() != ELS_STATE_FAULT;
 }
 
 const els_status_t *els_status_read(void) {

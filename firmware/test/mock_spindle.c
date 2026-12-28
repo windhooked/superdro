@@ -2,9 +2,6 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-// Safety stub
-bool safety_estop_active(void) { return false; }
-
 // Multicore FIFO stubs (extern-declared in pico/multicore.h)
 bool     multicore_fifo_rvalid(void)          { return false; }
 uint32_t multicore_fifo_pop_blocking(void)    { return 0; }

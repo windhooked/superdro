@@ -5,8 +5,18 @@ data class MachineState(
     val zPosMm: Float = 0f,
     val rpm: Float = 0f,
     val state: String = "idle",
-    val feedHold: Boolean = false
+    val feedHold: Boolean = false,
+    val estop: Boolean = false,
+    val fault: String = "none"
 )
+
+/** Operator message for the current alarm, or null when there is none. */
+fun MachineState.alarmMessage(): String? = when {
+    estop -> "E-STOP: release the button, then reset"
+    state != "alarm" -> null
+    fault != "none" -> "ALARM: ${fault.replace('_', ' ').uppercase()}"
+    else -> "ALARM"
+}
 
 data class ToolOffset(
     val toolNumber: Int,

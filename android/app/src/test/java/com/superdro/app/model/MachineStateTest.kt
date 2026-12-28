@@ -69,4 +69,22 @@ class MachineStateTest {
         val inch = diameter / 25.4f  // imperial
         assertEquals(1.0f, inch, 0.0001f)
     }
+
+    @Test
+    fun `alarmMessage is null without an alarm`() {
+        assertNull(MachineState(state = "idle").alarmMessage())
+        assertNull(MachineState(state = "threading").alarmMessage())
+    }
+
+    @Test
+    fun `alarmMessage tells the operator to release the estop`() {
+        val state = MachineState(state = "alarm", estop = true, fault = "estop")
+        assertEquals("E-STOP: release the button, then reset", state.alarmMessage())
+    }
+
+    @Test
+    fun `alarmMessage names the fault`() {
+        assertEquals("ALARM: SOFT LIMIT", MachineState(state = "alarm", fault = "soft_limit").alarmMessage())
+        assertEquals("ALARM", MachineState(state = "alarm").alarmMessage())
+    }
 }
