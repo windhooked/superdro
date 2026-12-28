@@ -140,20 +140,20 @@ bool config_load(void) {
 }
 
 bool config_save(void) {
-    config_flash_t block;
-    block.magic = CONFIG_MAGIC;
-    block.version = CONFIG_VERSION;
-    memcpy(&block.config, &g_config, sizeof(g_config));
-    block.checksum = config_checksum(&g_config);
-
-    // Pad to sector size (config_flash_t exceeds one 256-byte page)
-    uint8_t page[FLASH_SECTOR_SIZE];
-    memset(page, 0xFF, sizeof(page));
-    memcpy(page, &block, sizeof(block));
+    // One whole sector, padded with 0xFF. Static: far too big for Core 1's stack.
+    static union {
+        config_flash_t block;
+        uint8_t        bytes[FLASH_SECTOR_SIZE];
+    } sector;
+    memset(sector.bytes, 0xFF, sizeof(sector.bytes));
+    sector.block.magic   = CONFIG_MAGIC;
+    sector.block.version = CONFIG_VERSION;
+    memcpy(&sector.block.config, &g_config, sizeof(g_config));
+    sector.block.checksum = config_checksum(&sector.block.config);
 
     uint32_t ints = save_and_disable_interrupts();
     flash_range_erase(CONFIG_FLASH_OFFSET, FLASH_SECTOR_SIZE);
-    flash_range_program(CONFIG_FLASH_OFFSET, page, FLASH_SECTOR_SIZE);
+    flash_range_program(CONFIG_FLASH_OFFSET, sector.bytes, FLASH_SECTOR_SIZE);
     restore_interrupts(ints);
 
     return true;

@@ -1,6 +1,7 @@
 #include "status.h"
 #include "els.h"
 #include "encoder.h"
+#include "travel.h"
 
 static machine_state_t machine_state(els_state_t st) {
     switch (st) {
@@ -31,6 +32,10 @@ void status_build(status_snapshot_t *out, const els_status_t *els) {
         .x_pos_steps   = els->x_pos_steps,
         .spindle_count = els->spindle_count,
         .c_pos_steps   = els->c_pos_steps,
+        .x_homed       = travel_homed(AXIS_X),
+        .z_homed       = travel_homed(AXIS_Z),
+        .x_mach_mm     = travel_position_mm(AXIS_X),
+        .z_mach_mm     = travel_position_mm(AXIS_Z),
         .index_latched = els->index_latched,
     };
 }

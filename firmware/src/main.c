@@ -54,7 +54,9 @@ int main(void) {
     els_init();       // FSM + engine + ramp
     safety_init();
 
-    multicore_launch_core1(core1_main);
+    // The default 2 KB stack is too small for the protocol's text buffers
+    static uint32_t core1_stack[8192 / sizeof(uint32_t)];
+    multicore_launch_core1_with_stack(core1_main, core1_stack, sizeof(core1_stack));
 
     // Core 0: hard real-time loop (free-running, no sleep)
     while (true) {

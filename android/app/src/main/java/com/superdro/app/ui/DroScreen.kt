@@ -37,6 +37,7 @@ fun DroScreen(viewModel: DroViewModel) {
     val connectionState by viewModel.connectionState.collectAsState()
 
     var showPresetDialog by remember { mutableStateOf<String?>(null) }
+    var showHomeDialog by remember { mutableStateOf<String?>(null) }
 
     Box(
         modifier = Modifier
@@ -73,7 +74,9 @@ fun DroScreen(viewModel: DroViewModel) {
                     unit = viewModel.displayUnit(),
                     color = DroGreen,
                     onZero = { viewModel.zeroAxis("x") },
-                    onPreset = { showPresetDialog = "x" }
+                    onPreset = { showPresetDialog = "x" },
+                    homed = machineState.xHomed,
+                    onHome = { showHomeDialog = "x" }
                 )
 
                 // Z axis
@@ -85,7 +88,9 @@ fun DroScreen(viewModel: DroViewModel) {
                     unit = viewModel.displayUnit(),
                     color = DroBlue,
                     onZero = { viewModel.zeroAxis("z") },
-                    onPreset = { showPresetDialog = "z" }
+                    onPreset = { showPresetDialog = "z" },
+                    homed = machineState.zHomed,
+                    onHome = { showHomeDialog = "z" }
                 )
 
                 // RPM
@@ -121,6 +126,31 @@ fun DroScreen(viewModel: DroViewModel) {
                 }
             }
         }
+    }
+
+    // Home confirmation
+    showHomeDialog?.let { axis ->
+        AlertDialog(
+            onDismissRequest = { showHomeDialog = null },
+            containerColor = Color(0xFF2A2A2A),
+            title = { Text("Set ${axis.uppercase()} machine zero", color = Color.White) },
+            text = {
+                Text(
+                    "Makes the present position machine zero. Travel limits are measured " +
+                        "from here until the controller is switched off.",
+                    color = Color.White
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.setHome(axis)
+                    showHomeDialog = null
+                }) { Text("SET HOME", color = DroGreen) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showHomeDialog = null }) { Text("Cancel", color = DimGray) }
+            }
+        )
     }
 
     // Preset dialog
@@ -208,7 +238,9 @@ private fun DroReadout(
     unit: String,
     color: Color,
     onZero: () -> Unit,
-    onPreset: () -> Unit
+    onPreset: () -> Unit,
+    homed: Boolean,
+    onHome: () -> Unit
 ) {
     Column(
         modifier = modifier
@@ -225,6 +257,12 @@ private fun DroReadout(
                 Text(text = sublabel, color = DimGray, fontSize = 16.sp,
                     modifier = Modifier.align(Alignment.Bottom))
             }
+            Spacer(modifier = Modifier.weight(1f))
+            Text(
+                text = if (homed) "LIMITS ON" else "NO LIMITS",
+                color = if (homed) DimGray else DroYellow,
+                fontSize = 14.sp
+            )
         }
 
         // Value
@@ -265,6 +303,13 @@ private fun DroReadout(
                 colors = ButtonDefaults.textButtonColors(containerColor = ButtonBg)
             ) {
                 Text("SET", color = Color.White, fontSize = 16.sp)
+            }
+            TextButton(
+                onClick = onHome,
+                modifier = Modifier.weight(1f),
+                colors = ButtonDefaults.textButtonColors(containerColor = ButtonBg)
+            ) {
+                Text("HOME", color = Color.White, fontSize = 16.sp)
             }
         }
     }

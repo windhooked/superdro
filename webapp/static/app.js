@@ -7,6 +7,8 @@ const state = {
     rpm: 0,
     machineState: 'idle',
     feedHold: false,
+    xMach: null,              // machine coordinates, mm; null until homed
+    zMach: null,
     unitMode: 'metric',       // 'metric' | 'imperial'
     xDisplayMode: 'diameter', // 'diameter' | 'radius'
     wsConnected: false,
@@ -244,6 +246,8 @@ function handleStatus(msg) {
     state.machineState = msg.state;
     state.feedHold = msg.fh;
     state.estop = !!msg.estop;
+    state.xMach = msg.x_mach ?? null;
+    state.zMach = msg.z_mach ?? null;
     state.elsFault = msg.els_fault || 'none';
 
     // ELS fields (present when state === 'threading')
@@ -376,6 +380,15 @@ function updateDRO() {
     document.getElementById('x-sublabel').textContent =
         state.xDisplayMode === 'diameter' ? 'DIA' : 'RAD';
 
+    // Travel limits are only active once the axis is homed
+    for (const [axis, mach] of [['x', state.xMach], ['z', state.zMach]]) {
+        const el = document.getElementById(axis + '-limits');
+        el.textContent = mach === null ? 'NO LIMITS' : 'LIMITS ON';
+        el.classList.toggle('off', mach === null);
+        el.title = mach === null ? 'Press HOME to activate the travel limits'
+                                 : `Machine position ${mach.toFixed(3)} mm`;
+    }
+
     // State indicator
     const stateEl = document.getElementById('state-indicator');
     stateEl.textContent = state.machineState.toUpperCase();
@@ -437,6 +450,24 @@ function zeroAxis(axis) {
 function zeroAll() {
     sendCommand({ cmd: 'zero', axis: 'x' });
     sendCommand({ cmd: 'zero', axis: 'z' });
+}
+
+let homeAxis = null;
+
+function showHome(axis) {
+    homeAxis = axis;
+    document.getElementById('home-title').textContent = `Set ${axis.toUpperCase()} machine zero`;
+    document.getElementById('home-overlay').classList.remove('hidden');
+}
+
+function cancelHome() {
+    homeAxis = null;
+    document.getElementById('home-overlay').classList.add('hidden');
+}
+
+function confirmHome() {
+    if (homeAxis !== null) sendCommand({ cmd: 'set_home', axis: homeAxis, pos: 0 });
+    cancelHome();
 }
 
 let presetAxis = null;

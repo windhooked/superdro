@@ -137,7 +137,7 @@ Requirements:
 Ratios are stored as reduced rationals `(numerator, denominator)` of `int64`. Reduce to lowest terms (GCD) at configuration time. Validate that no single-pulse step emission exceeds the axis max rate.
 
 ### 2.9 Soft limits
-ELS enforces per-axis soft limits using the existing `config.c` axis min/max fields (extend the config schema if fields are missing). Before emitting a step that would cross an enforced limit, ELS raises `FAULT`. Limits are checked in the Core 0 hot path; the check must be branch-light and non-allocating. The DRO/UI layer may perform a pre-engage feasibility check (does starting position + planned travel fit?) but is not the enforcement boundary — ELS is.
+ELS enforces per-axis soft limits using the existing `config.c` axis min/max fields (extend the config schema if fields are missing). Before emitting a step that would cross an enforced limit, ELS raises `FAULT`. Limits are checked in the Core 0 hot path; the check must be branch-light and non-allocating. The DRO/UI layer may perform a pre-engage feasibility check (does starting position + planned travel fit?) but is not the enforcement boundary — ELS is. The limits are measured by the glass scale from a machine zero set after each power-up (`set_home`). A jog slows down and stops inside the limit instead of faulting.
 
 ---
 

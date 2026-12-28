@@ -46,7 +46,9 @@ type Manager struct {
 	simRetractMode string
 	simPass        int
 	simEngaged     bool
-	simHeld        bool // feed hold while engaged
+	simHeld        bool               // feed hold while engaged
+	simHome        map[string]float64 // position of machine zero, by axis
+	simHomePending map[string]bool
 	simSchedule    []simPassEntry
 	simTotalPasses int
 	simTargetDepth float64
@@ -62,6 +64,8 @@ func NewManager(cfg Config, logger *zap.Logger) *Manager {
 		simPitch:       1.5,
 		simDir:         "rh",
 		simRetractMode: "rapid",
+		simHome:        map[string]float64{},
+		simHomePending: map[string]bool{},
 	}
 }
 
@@ -378,6 +382,20 @@ func (m *Manager) runSimulated(ctx context.Context) {
 					"state": state,
 					"fh":    engaged && held,
 				}
+				pos := status["pos"].(map[string]interface{})
+				m.mu.Lock()
+				for _, axis := range []string{"x", "z"} {
+					status[axis+"_mach"] = nil
+					cur := pos[axis].(float64)
+					if m.simHomePending[axis] {
+						m.simHome[axis] = cur
+						delete(m.simHomePending, axis)
+					}
+					if home, ok := m.simHome[axis]; ok {
+						status[axis+"_mach"] = cur - home
+					}
+				}
+				m.mu.Unlock()
 				if engaged {
 					status["pitch"] = pitch
 					status["dir"] = dir
@@ -446,6 +464,18 @@ func (m *Manager) handleSimCommand(cmd json.RawMessage) {
 			"ack": parsed.Cmd,
 			"ok":  true,
 		})
+	case "set_home":
+		var full struct {
+			Axis string `json:"axis"`
+		}
+		json.Unmarshal(cmd, &full)
+		ok := full.Axis == "x" || full.Axis == "z"
+		if ok {
+			m.mu.Lock()
+			m.simHomePending[full.Axis] = true
+			m.mu.Unlock()
+		}
+		ack, _ = json.Marshal(map[string]interface{}{"ack": "set_home", "ok": ok})
 	case "config_get":
 		var full struct {
 			Key string `json:"key"`

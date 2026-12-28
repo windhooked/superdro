@@ -35,6 +35,14 @@ void encoder_update(void) {
     z_count = quadrature_get_count(pio, sm_z_axis);
 }
 
+int32_t __not_in_flash_func(x_axis_raw)(void) {
+    return x_count;
+}
+
+int32_t __not_in_flash_func(z_axis_raw)(void) {
+    return z_count;
+}
+
 axis_position_t x_axis_read(void) {
     const machine_config_t *cfg = config_get_all();
     int32_t adjusted = x_count - x_offset;

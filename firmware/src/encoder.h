@@ -18,6 +18,10 @@ axis_position_t x_axis_read(void);
 // Read Z-axis position (from scale)
 axis_position_t z_axis_read(void);
 
+// Raw scale counts since power-up, unaffected by zero and preset
+int32_t x_axis_raw(void);
+int32_t z_axis_raw(void);
+
 // Zero an axis count
 void x_axis_zero(void);
 void z_axis_zero(void);

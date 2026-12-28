@@ -41,12 +41,14 @@
                     <div class="axis-label-group">
                         <span class="axis-tag">X</span>
                         <span class="axis-mode" id="x-sublabel">DIA</span>
+                        <span class="axis-limits" id="x-limits"></span>
                     </div>
                     <div class="axis-readout" id="x-value">+0.000</div>
                     <span class="axis-unit" id="x-unit">mm</span>
                     <div class="axis-buttons">
                         <button class="btn" onclick="zeroAxis('x')">ZERO</button>
                         <button class="btn" onclick="showPreset('x')">SET</button>
+                        <button class="btn" onclick="showHome('x')" title="Set machine zero for the travel limits">HOME</button>
                     </div>
                 </div>
 
@@ -54,12 +56,14 @@
                 <div class="axis-row" data-axis="z">
                     <div class="axis-label-group">
                         <span class="axis-tag">Z</span>
+                        <span class="axis-limits" id="z-limits"></span>
                     </div>
                     <div class="axis-readout" id="z-value">+0.000</div>
                     <span class="axis-unit" id="z-unit">mm</span>
                     <div class="axis-buttons">
                         <button class="btn" onclick="zeroAxis('z')">ZERO</button>
                         <button class="btn" onclick="showPreset('z')">SET</button>
+                        <button class="btn" onclick="showHome('z')" title="Set machine zero for the travel limits">HOME</button>
                     </div>
                 </div>
             </div>
@@ -308,6 +312,18 @@
     </div>
 
     <!-- Preset dialog -->
+    <div id="home-overlay" class="dialog-overlay hidden" onclick="cancelHome()">
+        <div class="dialog" onclick="event.stopPropagation()">
+            <h3 id="home-title">Set X machine zero</h3>
+            <p>Makes the present position machine zero. Travel limits are measured
+               from here until the controller is switched off.</p>
+            <div class="dialog-buttons">
+                <button class="btn" onclick="cancelHome()">Cancel</button>
+                <button class="btn btn-accent" onclick="confirmHome()">SET HOME</button>
+            </div>
+        </div>
+    </div>
+
     <div id="preset-overlay" class="dialog-overlay hidden" onclick="cancelPreset()">
         <div class="dialog" onclick="event.stopPropagation()">
             <h3 id="preset-title">Set X Position</h3>

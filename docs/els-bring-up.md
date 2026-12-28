@@ -214,13 +214,26 @@ make test
 
 ## Step 13 — Soft-limit enforcement
 
-**Setup:** Configure `z_soft_max_steps = 500` (≈ 3 mm at 167 steps/mm) via serial config.
+Limits are `z_travel_min_mm`/`z_travel_max_mm` (and the X pair, as slide movement, not
+diameter), measured by the glass scale from machine zero. The scale is incremental, so
+machine zero has to be set after every power-up. Until then **there are no limits**, and
+Z and X jogs are held to 5 mm/s. Zero and preset do not affect machine zero.
+
+**Setup:** Keep the carriage well clear of both ends and the half-nut closed. Send
+`{"cmd":"set_home", "axis":"z", "pos":0}`, then set `z_travel_max_mm` to 3 and
+`z_travel_min_mm` to -10 with `config_set`. Check that status shows `z_mach` near 0.
 
 **Procedure:**
-1. Engage threading; rotate spindle past the limit.
+1. Move the carriage by hand and check that `z_mach` follows, with the same sign as a jog with `dir` 1.
+2. Jog toward each limit with a long `ms`, first at low speed, then at full speed.
+3. At the limit, jog further out, then back in.
+4. Return to 0. Engage threading; rotate spindle past the limit.
+5. With the Z scale unplugged, home again and jog.
 
 **Pass criteria:**
-- State → `ELS_FAULT_SOFT_LIMIT` before the 501st step is emitted.
+- Jogs slow down and stop just inside the limit without a fault. Further out is refused (`at travel limit`); back in works.
+- Threading: state → `ELS_FAULT_SOFT_LIMIT` before the limit is crossed.
+- Unplugged scale: `ELS_FAULT_SCALE_MISMATCH` after about 2 mm.
 - Z actual travel (measured) does not exceed 3.0 mm ±0.1 mm.
 - No steps emitted after fault.
 
@@ -243,4 +256,4 @@ Each item maps to a test case in §3 of [`superdroElsPrd.md`](superdroElsPrd.md)
 | §3.9 | Core 0 hot functions in SRAM | `nm firmware.elf \| grep -E "els_|spindle_|stepper_" \| grep -v " T "` shows no flash-resident hot symbols |
 | §3.10 | Ramp release after long gate | `ELS_FAULT_BACKLOG` fires; no burst |
 | §3.11 | PPR % N ≠ 0 | `ELS_FAULT_MULTISTART_PPR` on arm |
-| §3.12 | Soft-limit violation | `ELS_FAULT_SOFT_LIMIT`; no over-emission |
+| §3.12 | Soft-limit violation | Feed/thread: `ELS_FAULT_SOFT_LIMIT`, no over-emission. Jog: stops inside the limit |

@@ -47,4 +47,6 @@ void (*_mock_busy_wait_hook)(void) = 0;
 const char *_mock_rx_input = 0;
 
 // Mock watchdog
+#include "hardware/watchdog.h"
 int _mock_watchdog_fed = 0;
+watchdog_hw_t _mock_watchdog_hw;

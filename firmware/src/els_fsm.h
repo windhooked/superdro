@@ -28,6 +28,7 @@ typedef enum {
     ELS_FAULT_ESTOP         = 6,
     ELS_FAULT_BAD_RATIO     = 7,
     ELS_FAULT_MULTISTART_PPR = 8,
+    ELS_FAULT_SCALE_MISMATCH = 9,   // scale does not follow the steps: limits unreliable
 } els_fault_code_t;
 
 // Inter-core command opcodes (packed into uint32: bits[31:24]=opcode, bits[23:0]=payload)
@@ -45,6 +46,7 @@ typedef enum {
     CMD_RESUME        = 0x0A,
     CMD_RESET_FAULT   = 0x0B,
     CMD_SET_STARTS    = 0x0C, // payload: starts[15:8] | start_index[7:0]
+    CMD_PARK          = 0x0D, // see els_fsm_park_core0()
 } els_cmd_opcode_t;
 
 typedef struct {
@@ -80,6 +82,11 @@ bool             els_fsm_jogging(stepper_axis_t axis, bool forward);
 
 // True when a thread is held and waiting for the spindle angle to resume.
 bool             els_fsm_resume_pending(void);
+
+// Core 1: hold Core 0 in RAM, with interrupts off, so that flash can be written.
+// Only while nothing moves; returns false otherwise. Always pair with release.
+bool els_fsm_park_core0(void);
+void els_fsm_release_core0(void);
 
 // Publish status snapshot (double-buffer swap). Core 0. __not_in_flash_func.
 void els_fsm_publish_status(float spindle_rpm);

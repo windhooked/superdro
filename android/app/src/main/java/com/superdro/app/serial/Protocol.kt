@@ -20,7 +20,9 @@ object Protocol {
                 state = obj.optString("state", "idle"),
                 feedHold = obj.optBoolean("fh", false),
                 estop = obj.optBoolean("estop", false),
-                fault = obj.optString("els_fault", "none")
+                fault = obj.optString("els_fault", "none"),
+                xHomed = obj.has("x_mach") && !obj.isNull("x_mach"),
+                zHomed = obj.has("z_mach") && !obj.isNull("z_mach")
             )
         } catch (_: Exception) {
             null
@@ -32,6 +34,10 @@ object Protocol {
 
     fun presetCommand(axis: String, value: Float): String =
         """{"cmd":"preset","axis":"$axis","value":$value}"""
+
+    /** Make the current position machine zero, which the travel limits are measured from. */
+    fun setHomeCommand(axis: String): String =
+        """{"cmd":"set_home","axis":"$axis","pos":0}"""
 
     fun resetFaultCommand(): String =
         """{"cmd":"reset_fault"}"""

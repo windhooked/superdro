@@ -6,8 +6,11 @@
 #include "stepper.h"
 #include "safety.h"
 #include "config.h"
+#include "travel.h"
 #include "pico/stdlib.h"
 #include "pico/multicore.h"
+#include "hardware/sync.h"
+#include "hardware/watchdog.h"
 #include <limits.h>
 #include <string.h>
 
@@ -36,6 +39,7 @@ static uint8_t  s_feed_axes   = 0; // bitmask: bit0=Z, bit1=X
 static stepper_axis_t s_jog_axis = AXIS_Z;
 static bool       s_jog_forward   = true;
 static jog_ramp_t s_jog_ramp;
+static int32_t    s_jog_start_pos = 0;     // position where the jog began
 static uint32_t   s_jog_deadline_us = 0;   // stop unless the jog is renewed by then
 static uint32_t   s_jog_last_us     = 0;   // when the queue was last seen non-empty
 static uint32_t   s_jog_period_us   = 0;   // period of the last queued step
@@ -48,6 +52,13 @@ static bool        s_resume_pending = false;
 // Commands completed by Core 0, so Core 1 can wait for its own
 static volatile uint32_t s_cmds_done = 0;
 #define CMD_TIMEOUT_US 50000u
+static volatile bool s_parked = false;
+static volatile bool s_unpark = false;
+
+// Jog speed on an axis whose travel limits are not active yet
+#define UNHOMED_JOG_MM_S  5.0f
+// Stop this many steps early, so a jog ends just inside the limit
+#define JOG_LIMIT_MARGIN  2
 
 // Indexing config
 static int32_t s_index_target = 0;
@@ -75,20 +86,32 @@ static void __not_in_flash_func(enter_fault)(els_fault_code_t code) {
     stepper_enable(AXIS_X, false);
 }
 
-static bool __not_in_flash_func(advance_axis)(stepper_axis_t ax_id) {
+// Move a slaved axis along with the spindle. Returns the fault to raise, if any.
+static els_fault_code_t __not_in_flash_func(advance_axis)(stepper_axis_t ax_id) {
     els_axis_state_t *ax  = &s_engine[ax_id];
     els_ramp_state_t *rmp = &s_ramp[ax_id];
 
-    if (!els_engine_axis_advance(ax, s_spindle_delta, s_spindle_rate)) {
-        return false;  // backlog fault
+    if (!els_engine_axis_advance(ax, s_spindle_delta, s_spindle_rate) ||
+        els_engine_axis_backlog_fault(ax)) {
+        return ELS_FAULT_BACKLOG;
     }
-    if (els_engine_axis_backlog_fault(ax)) {
-        return false;
-    }
+    if (ax->backlog == 0) return ELS_FAULT_NONE;
+
+    // The engine checks the commanded position before each step; this checks
+    // the measured one
+    if (!travel_scale_ok(ax_id, ax->position)) return ELS_FAULT_SCALE_MISMATCH;
+    if (travel_room(ax_id, ax->position, ax->backlog > 0) < 0) return ELS_FAULT_SOFT_LIMIT;
 
     uint32_t eff = els_ramp_floor(rmp, ax->predicted_delay);
     int32_t pushed = els_engine_axis_flush(ax, eff, stepper_fifo_free(ax_id));
-    return pushed >= 0;  // -1 = soft limit fault
+    return pushed < 0 ? ELS_FAULT_SOFT_LIMIT : ELS_FAULT_NONE;
+}
+
+static bool __not_in_flash_func(advance_or_fault)(stepper_axis_t ax_id) {
+    els_fault_code_t f = advance_axis(ax_id);
+    if (f == ELS_FAULT_NONE) return true;
+    enter_fault(f);
+    return false;
 }
 
 // Constant-acceleration limits for a jog, in steps/s and steps/s^2.
@@ -103,6 +126,10 @@ static bool jog_limits(stepper_axis_t axis, float *rate, float *accel) {
         float cap    = (float)((axis == AXIS_Z) ? cfg->z_max_step_rate : cfg->x_max_step_rate);
         *rate  = cfg->z_max_speed_mm_s * per_mm;
         *accel = cfg->z_accel_mm_s2 * per_mm;
+        // Nothing would stop a jog at the end of travel: keep it slow
+        if (!travel_homed(axis) && *rate > UNHOMED_JOG_MM_S * per_mm) {
+            *rate = UNHOMED_JOG_MM_S * per_mm;
+        }
         if (*rate > cap) *rate = cap;
     }
     return *rate > 0.0f && *accel > 0.0f;
@@ -114,7 +141,16 @@ static void __not_in_flash_func(jog_step)(void) {
         jog_ramp_stop(&s_jog_ramp);
     }
 
+    int32_t moved = s_engine[s_jog_axis].position - s_jog_start_pos;
+    if (!travel_scale_ok(s_jog_axis, moved)) {
+        enter_fault(ELS_FAULT_SCALE_MISMATCH);
+        return;
+    }
+    int32_t room = travel_room(s_jog_axis, moved, s_jog_forward);
+
     while (stepper_fifo_free(s_jog_axis) > 0) {
+        // Begin to slow down while there is still room to stop
+        if (room-- <= (int32_t)s_jog_ramp.n + JOG_LIMIT_MARGIN) jog_ramp_stop(&s_jog_ramp);
         uint32_t period = jog_ramp_next(&s_jog_ramp);
         if (period == 0) break;
         stepper_push_period(s_jog_axis, period);
@@ -148,6 +184,18 @@ static bool __not_in_flash_func(thread_resume_ready)(void) {
     return true;
 }
 
+// Runs from RAM only, touching nothing in flash, until Core 1 is done.
+static void __no_inline_not_in_flash_func(park_core0)(void) {
+    uint32_t irq = save_and_disable_interrupts();
+    // Erasing can take longer than the normal timeout. The main loop's next
+    // feed restores it.
+    watchdog_hw->load = 0xFFFFFFu;
+    s_parked = true;
+    while (!s_unpark) tight_loop_contents();
+    s_parked = false;
+    restore_interrupts(irq);
+}
+
 static void __not_in_flash_func(process_command)(uint32_t word) {
     els_cmd_opcode_t op = (els_cmd_opcode_t)(word >> 24);
     uint32_t payload    = word & 0x00FFFFFFu;
@@ -170,8 +218,9 @@ static void __not_in_flash_func(process_command)(uint32_t word) {
             enter_fault(ELS_FAULT_MULTISTART_PPR);
             break;
         }
+        travel_begin(AXIS_Z);
         if (!els_engine_axis_init(&s_engine[AXIS_Z], AXIS_Z, num, den,
-                                   cfg->z_soft_min_steps, cfg->z_soft_max_steps,
+                                   travel_min_steps(AXIS_Z), travel_max_steps(AXIS_Z),
                                    (int32_t)cfg->z_backlog_threshold)) {
             enter_fault(ELS_FAULT_BAD_RATIO);
             break;
@@ -199,8 +248,9 @@ static void __not_in_flash_func(process_command)(uint32_t word) {
         if (s_feed_axes & 0x01) {
             int64_t num = (int64_t)s_feed_um_rev * cfg->z_steps_per_mm;
             int64_t den = 1000LL * cfg->spindle_counts_per_rev;
+            travel_begin(AXIS_Z);
             if (!els_engine_axis_init(&s_engine[AXIS_Z], AXIS_Z, num, den,
-                                       cfg->z_soft_min_steps, cfg->z_soft_max_steps,
+                                       travel_min_steps(AXIS_Z), travel_max_steps(AXIS_Z),
                                        (int32_t)cfg->z_backlog_threshold)) {
                 enter_fault(ELS_FAULT_BAD_RATIO); break;
             }
@@ -211,8 +261,9 @@ static void __not_in_flash_func(process_command)(uint32_t word) {
         if (s_feed_axes & 0x02) {
             int64_t num = (int64_t)s_feed_um_rev * cfg->x_steps_per_mm;
             int64_t den = 1000LL * cfg->spindle_counts_per_rev;
+            travel_begin(AXIS_X);
             if (!els_engine_axis_init(&s_engine[AXIS_X], AXIS_X, num, den,
-                                       cfg->x_soft_min_steps, cfg->x_soft_max_steps,
+                                       travel_min_steps(AXIS_X), travel_max_steps(AXIS_X),
                                        (int32_t)cfg->x_backlog_threshold)) {
                 enter_fault(ELS_FAULT_BAD_RATIO); break;
             }
@@ -236,10 +287,13 @@ static void __not_in_flash_func(process_command)(uint32_t word) {
         if (s_state != ELS_STATE_IDLE || axis >= AXIS_COUNT) break;
         if (!stepper_queue_empty(axis)) break;   // earlier steps still going out
         if (!jog_limits(axis, &rate, &accel)) break;
+        travel_begin(axis);
+        if (travel_room(axis, 0, fwd) <= JOG_LIMIT_MARGIN + 1) break;   // at the limit
         if (!jog_ramp_start(&s_jog_ramp, rate, accel)) break;
 
         s_jog_axis        = axis;
         s_jog_forward     = fwd;
+        s_jog_start_pos   = s_engine[axis].position;
         s_jog_deadline_us = until;
         s_jog_last_us     = time_us_32();
         s_jog_period_us   = 0;
@@ -342,6 +396,10 @@ static void __not_in_flash_func(process_command)(uint32_t word) {
         }
         break;
 
+    case CMD_PARK:
+        if (s_state == ELS_STATE_IDLE || s_state == ELS_STATE_FAULT) park_core0();
+        break;
+
     default:
         break;
     }
@@ -357,6 +415,7 @@ void els_fsm_init(void) {
     s_resume_pending = false;
     s_jog_ramp.phase = JOG_RAMP_IDLE;
     memset(s_engine, 0, sizeof(s_engine));
+    travel_init();
 
     for (int i = 0; i < AXIS_COUNT; i++) {
         uint32_t min_d, max_d, delta;
@@ -423,10 +482,7 @@ void __not_in_flash_func(els_fsm_step)(void) {
             enter_fault(ELS_FAULT_REVERSAL);
             break;
         }
-        if (!advance_axis(AXIS_Z)) {
-            enter_fault(els_engine_axis_backlog_fault(&s_engine[AXIS_Z])
-                        ? ELS_FAULT_BACKLOG : ELS_FAULT_SOFT_LIMIT);
-        }
+        advance_or_fault(AXIS_Z);
         break;
 
     case ELS_STATE_THREADING_HOLD:
@@ -436,10 +492,7 @@ void __not_in_flash_func(els_fsm_step)(void) {
         spindle_index_latch_clear();   // drop index faults from before the resume
         els_ramp_engage(&s_ramp[AXIS_Z]);
         s_state = ELS_STATE_THREADING_ENGAGED;
-        if (!advance_axis(AXIS_Z)) {
-            enter_fault(els_engine_axis_backlog_fault(&s_engine[AXIS_Z])
-                        ? ELS_FAULT_BACKLOG : ELS_FAULT_SOFT_LIMIT);
-        }
+        advance_or_fault(AXIS_Z);
         break;
 
     case ELS_STATE_FEED_HOLD:
@@ -448,25 +501,15 @@ void __not_in_flash_func(els_fsm_step)(void) {
     case ELS_STATE_FEED_ENGAGED:
         // Tracks reversal (both directions)
         if (s_feed_axes & 0x01) {
-            if (!advance_axis(AXIS_Z)) {
-                enter_fault(els_engine_axis_backlog_fault(&s_engine[AXIS_Z])
-                            ? ELS_FAULT_BACKLOG : ELS_FAULT_SOFT_LIMIT);
-                break;
-            }
+            if (!advance_or_fault(AXIS_Z)) break;
         }
         if (s_feed_axes & 0x02) {
-            if (!advance_axis(AXIS_X)) {
-                enter_fault(els_engine_axis_backlog_fault(&s_engine[AXIS_X])
-                            ? ELS_FAULT_BACKLOG : ELS_FAULT_SOFT_LIMIT);
-                break;
-            }
+            if (!advance_or_fault(AXIS_X)) break;
         }
         break;
 
     case ELS_STATE_TAPER_ENGAGED:
-        if (!advance_axis(AXIS_Z) || !advance_axis(AXIS_X)) {
-            enter_fault(ELS_FAULT_BACKLOG);
-        }
+        if (advance_or_fault(AXIS_Z)) advance_or_fault(AXIS_X);
         break;
 
     case ELS_STATE_JOG:
@@ -514,6 +557,26 @@ void __not_in_flash_func(els_fsm_event)(els_cmd_opcode_t cmd, uint32_t payload) 
     while (s_cmds_done == before && time_us_32() - start < CMD_TIMEOUT_US) {
         tight_loop_contents();
     }
+}
+
+bool els_fsm_park_core0(void) {
+    if (get_core_num() == 0) {
+        return s_state == ELS_STATE_IDLE || s_state == ELS_STATE_FAULT;
+    }
+    uint32_t before = s_cmds_done;
+    uint32_t start  = time_us_32();
+    s_unpark = false;
+    multicore_fifo_push_blocking((uint32_t)CMD_PARK << 24);
+    while (!s_parked && s_cmds_done == before && time_us_32() - start < CMD_TIMEOUT_US) {
+        tight_loop_contents();
+    }
+    if (s_parked) return true;
+    s_unpark = true;   // in case Core 0 gets to it after all
+    return false;
+}
+
+void els_fsm_release_core0(void) {
+    s_unpark = true;
 }
 
 bool __not_in_flash_func(els_fsm_jogging)(stepper_axis_t axis, bool forward) {

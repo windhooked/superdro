@@ -33,6 +33,10 @@ typedef struct {
     int32_t          x_pos_steps;    // commanded X steps
     int32_t          spindle_count;  // raw spindle encoder count
     int32_t          c_pos_steps;    // C-axis position in steps
+    bool             x_homed;        // machine zero has been set
+    bool             z_homed;
+    float            x_mach_mm;      // machine coordinates (valid when homed)
+    float            z_mach_mm;
     bool             index_latched;  // true when index latch is pending
 } status_snapshot_t;
 

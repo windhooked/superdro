@@ -302,7 +302,7 @@ typedef struct {
     int64_t  accumulator;
     int32_t  position;       // steps emitted since reset; feeds DRO
 
-    // Soft limits in steps (from config; set at arm time)
+    // Travel limits in steps from the start of the move (travel.c; set at arm time)
     int32_t  soft_min_steps;
     int32_t  soft_max_steps;
 
@@ -588,7 +588,8 @@ uint32_t z_max_step_rate;  // default: 200000
 uint32_t x_max_step_rate;  // default: 200000
 uint32_t c_max_step_rate;  // default: 10000 (VFD opto limit)
 
-// Per-axis soft limits in steps (from mm via steps_per_mm at config time)
+// Unused, kept for the flash layout. Limits come from {z,x}_travel_{min,max}_mm and
+// are converted to steps at the start of each move (travel.c).
 int32_t z_soft_min_steps;  // default: INT32_MIN (disabled)
 int32_t z_soft_max_steps;  // default: INT32_MAX (disabled)
 int32_t x_soft_min_steps;

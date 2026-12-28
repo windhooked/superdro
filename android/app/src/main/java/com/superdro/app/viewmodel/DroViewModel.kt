@@ -54,6 +54,10 @@ class DroViewModel(application: Application) : AndroidViewModel(application) {
         serialManager.send(Protocol.zeroCommand(axis))
     }
 
+    fun setHome(axis: String) {
+        serialManager.send(Protocol.setHomeCommand(axis))
+    }
+
     fun presetAxis(axis: String, value: Float) {
         // Convert from display units to mm if needed
         val mmValue = when (_unitMode.value) {

@@ -4,6 +4,8 @@
 
 #include <assert.h>
 #include <math.h>
+#include <pthread.h>
+#include <unistd.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -12,6 +14,7 @@
 #include "els_fsm.h"
 #include "protocol.h"
 #include "stepper.h"
+#include "travel.h"
 #include "pico/stdlib.h"
 #include "pico/multicore.h"
 #include "hardware/flash.h"
@@ -39,6 +42,23 @@ typedef struct {
 
 static sim_axis_t sim[AXIS_COUNT];
 
+// ---- Simulated glass scales (Z and X) ----
+
+extern int32_t _mock_x_raw, _mock_z_raw;   // mock_encoder.c
+
+static double hand_mm[2];                  // moved by hand, not by the motor
+static double scale_gain[2] = {1.0, 1.0};  // -1 reversed, 0 dead or not coupled
+
+static double slide_mm(stepper_axis_t a) {
+    const machine_config_t *c = config_get_all();
+    return sim[a].pos / (double)(a == AXIS_Z ? c->z_steps_per_mm : c->x_steps_per_mm);
+}
+static void scales_update(void) {
+    const machine_config_t *c = config_get_all();
+    _mock_z_raw = (int32_t)floor((hand_mm[0] + scale_gain[0] * slide_mm(AXIS_Z)) / (double)c->z_scale_resolution_mm);
+    _mock_x_raw = (int32_t)floor((hand_mm[1] + scale_gain[1] * slide_mm(AXIS_X)) / (double)c->x_scale_resolution_mm);
+}
+
 static void sim_run(void) {
     double now = (double)_mock_time_us;
     for (int a = 0; a < AXIS_COUNT; a++) {
@@ -59,6 +79,7 @@ static void sim_run(void) {
             x->count--;
         }
     }
+    scales_update();
 }
 
 bool stepper_push(stepper_axis_t a, uint32_t d) {
@@ -103,8 +124,8 @@ void     spindle_init(void)                     {}
 
 // ---- Inter-core FIFO ----
 
-static uint32_t fifo_word;
-static bool     fifo_full;
+static volatile uint32_t fifo_word;
+static volatile bool     fifo_full;
 static int      fifo_pushes;
 bool     multicore_fifo_rvalid(void)            { return fifo_full; }
 uint32_t multicore_fifo_pop_blocking(void)      { fifo_full = false; return fifo_word; }
@@ -135,15 +156,32 @@ static float speed_mm_s(stepper_axis_t a, double ms) {
     return (float)abs(sim[a].pos - from) / per_mm / (float)(ms / 1000.0);
 }
 
-static void setup(void) {
+static void setup_unhomed(void) {
     memset(_mock_flash, 0xFF, sizeof(_mock_flash));
     config_load();
     memset(sim, 0, sizeof(sim));
+    hand_mm[0] = hand_mm[1] = 0.0;
+    scale_gain[0] = scale_gain[1] = 1.0;
     rpm = 0; idx_armed = idx_latched = false; fifo_full = false;
     spindle_t = (double)_mock_time_us;
     _mock_core_num = 0;
     els_init();
     protocol_init();
+    scales_update();
+}
+
+// Homed, with the limits out of the way
+static void setup(void) {
+    setup_unhomed();
+    config_set("z_travel_min_mm", "-1000"); config_set("z_travel_max_mm", "1000");
+    config_set("x_travel_min_mm", "-1000"); config_set("x_travel_max_mm", "1000");
+    assert(travel_set_home(AXIS_Z, 0.0f) && travel_set_home(AXIS_X, 0.0f));
+}
+
+// Homed at 0 with Z travel -30..+20 mm
+static void setup_limits(void) {
+    setup();
+    config_set("z_travel_min_mm", "-30"); config_set("z_travel_max_mm", "20");
 }
 
 // ---- Jog ----
@@ -366,6 +404,133 @@ TEST(test_resume_waits_for_a_stopped_spindle) {
     assert(els_get_state() == ELS_STATE_THREADING_ENGAGED && sim[AXIS_Z].pos > held);
 }
 
+// ---- Travel limits ----
+
+TEST(test_jog_stops_inside_the_limits) {
+    for (int dir = -1; dir <= 1; dir += 2) {
+        setup_limits();
+        double limit = dir > 0 ? 20.0 : -30.0;
+        assert(els_jog_start(AXIS_Z, dir, 60000));
+        run_until_idle();
+        assert(els_fsm_get_fault() == ELS_FAULT_NONE);
+        double short_by = (limit - slide_mm(AXIS_Z)) * dir;
+        assert(short_by >= 0.0 && short_by < 0.1);
+        assert(sim[AXIS_Z].last_step - sim[AXIS_Z].prev_step > 1000.0);   // slowed down first
+
+        // No further out, but back in is allowed
+        int32_t p = sim[AXIS_Z].pos;
+        assert(!els_jog_start(AXIS_Z, dir, 250));
+        run_ms(100);
+        assert(sim[AXIS_Z].pos == p);
+        assert(els_jog_start(AXIS_Z, -dir, 250));
+        run_until_idle();
+        assert((sim[AXIS_Z].pos - p) * dir < 0);
+    }
+}
+
+TEST(test_limits_follow_moves_by_hand) {
+    setup_limits();
+    hand_mm[0] = 12.0;                     // carriage pushed toward the limit
+    scales_update();
+    els_jog_start(AXIS_Z, 1, 60000);
+    run_until_idle();
+    assert(fabs(12.0 + slide_mm(AXIS_Z) - 20.0) < 0.1);
+
+    hand_mm[0] += 5.0;                     // and past it
+    scales_update();
+    assert(!els_jog_start(AXIS_Z, 1, 250));
+    assert(els_jog_start(AXIS_Z, -1, 250));
+    run_until_idle();
+}
+
+TEST(test_feed_faults_before_crossing) {
+    setup_limits();
+    rpm = 600;
+    assert(els_start_feed(500, 1));        // 5 mm/s
+    run_ms(3900);
+    assert(els_get_state() == ELS_STATE_FEED_ENGAGED);
+    run_ms(400);
+    assert(els_get_state() == ELS_STATE_FAULT && els_fsm_get_fault() == ELS_FAULT_SOFT_LIMIT);
+    assert(slide_mm(AXIS_Z) <= 20.0 && slide_mm(AXIS_Z) > 19.8);
+    int32_t p = sim[AXIS_Z].pos;
+    run_ms(500);
+    assert(sim[AXIS_Z].pos == p && !sim[AXIS_Z].enabled);
+
+    // Reset and drive away again
+    els_reset_fault();
+    assert(els_get_state() == ELS_STATE_IDLE);
+    assert(els_jog_start(AXIS_Z, -1, 250));
+    run_until_idle();
+}
+
+TEST(test_thread_faults_before_crossing) {
+    setup_limits();
+    rpm = 120;
+    els_set_pitch(1.0f);                   // 2 mm/s
+    assert(els_engage());
+    for (int i = 0; i < 1300000 && els_get_state() != ELS_STATE_FAULT; i++) tick();
+    assert(els_fsm_get_fault() == ELS_FAULT_SOFT_LIMIT);
+    assert(slide_mm(AXIS_Z) <= 20.0 && slide_mm(AXIS_Z) > 19.8);
+}
+
+TEST(test_bad_scale_faults) {
+    double gains[] = {-1.0, 0.0, 0.5};     // reversed, dead, wrong resolution
+    for (int g = 0; g < 3; g++) {
+        setup_limits();
+        scale_gain[0] = gains[g];
+        els_jog_start(AXIS_Z, 1, 60000);
+        for (int i = 0; i < 1000000 && els_get_state() == ELS_STATE_JOG; i++) tick();
+        assert(els_fsm_get_fault() == ELS_FAULT_SCALE_MISMATCH);
+        assert(slide_mm(AXIS_Z) < 5.0);
+
+        setup_limits();
+        scale_gain[0] = gains[g];
+        rpm = 600;
+        els_start_feed(500, 1);
+        run_ms(1500);
+        assert(els_fsm_get_fault() == ELS_FAULT_SCALE_MISMATCH);
+    }
+}
+
+TEST(test_small_scale_error_is_accepted) {
+    setup();
+    scale_gain[0] = 0.98;
+    els_jog_start(AXIS_Z, 1, 3000);
+    run_until_idle();
+    assert(els_fsm_get_fault() == ELS_FAULT_NONE && slide_mm(AXIS_Z) > 100.0);
+}
+
+TEST(test_unhomed_jog_is_slow_and_has_no_limits) {
+    setup_unhomed();
+    assert(!travel_homed(AXIS_Z));
+    config_set("z_travel_max_mm", "2");
+    els_jog_start(AXIS_Z, 1, 60000);
+    run_ms(500);
+    assert(fabsf(speed_mm_s(AXIS_Z, 200) - 5.0f) < 0.1f);
+    run_ms(1000);
+    assert(els_get_state() == ELS_STATE_JOG && slide_mm(AXIS_Z) > 5.0);
+    els_jog_stop(AXIS_Z);
+    run_until_idle();
+}
+
+TEST(test_set_home_command) {
+    setup_unhomed();
+    hand_mm[0] = 3.0;
+    scales_update();
+    send("{\"cmd\":\"set_home\",\"axis\":\"c\"}\n");
+    send("{\"cmd\":\"set_home\"}\n");
+    assert(!travel_homed(AXIS_Z) && !travel_homed(AXIS_X));
+    send("{\"cmd\":\"set_home\",\"axis\":\"z\",\"pos\":-7.5}\n");
+    assert(travel_homed(AXIS_Z) && !travel_homed(AXIS_X));
+    assert(fabsf(travel_position_mm(AXIS_Z) + 7.5f) < 0.006f);
+
+    els_jog_start(AXIS_Z, 1, 5000);        // refused while moving
+    run_ms(300);
+    float before = travel_position_mm(AXIS_Z);
+    send("{\"cmd\":\"set_home\",\"axis\":\"z\"}\n");
+    assert(fabsf(travel_position_mm(AXIS_Z) - before) < 0.001f);
+}
+
 // ---- Buttons ----
 
 TEST(test_buttons) {
@@ -426,6 +591,42 @@ TEST(test_core1_commands_run_on_core0) {
     _mock_core_num = 0;
 }
 
+static volatile bool core0_quit;
+static void *core0_thread(void *arg) {
+    (void)arg;
+    while (!core0_quit) els_update();
+    return NULL;
+}
+static void nap(void) { usleep(10); }
+
+// The two cores as real threads: Core 0 must wait while flash is written
+TEST(test_core0_parks_for_flash_writes) {
+    setup();
+    _mock_core_num = 1;
+    _mock_busy_wait_hook = nap;
+    core0_quit = false;
+    pthread_t t;
+    pthread_create(&t, NULL, core0_thread, NULL);
+    for (int i = 0; i < 20; i++) {
+        assert(els_fsm_park_core0());
+        int32_t reads = spindle_cnt;
+        rpm = 6000; _mock_time_us += 10000;     // would be seen if Core 0 ran
+        usleep(500);
+        assert(spindle_cnt == reads);
+        els_fsm_release_core0();
+        usleep(500);
+        assert(spindle_cnt != reads);
+        rpm = 0;
+    }
+    assert(els_start_feed(100, 1));             // refused while engaged
+    assert(!els_fsm_park_core0());
+    core0_quit = true;
+    pthread_join(t, NULL);
+    _mock_busy_wait_hook = NULL;
+    fifo_full = false;
+    _mock_core_num = 0;
+}
+
 int main(void) {
     printf("Motion tests:\n");
     RUN(test_jog_reaches_configured_speed_and_no_more);
@@ -442,8 +643,17 @@ int main(void) {
     RUN(test_feed_hold_stops_indexing);
     RUN(test_thread_resumes_in_same_groove);
     RUN(test_resume_waits_for_a_stopped_spindle);
+    RUN(test_jog_stops_inside_the_limits);
+    RUN(test_limits_follow_moves_by_hand);
+    RUN(test_feed_faults_before_crossing);
+    RUN(test_thread_faults_before_crossing);
+    RUN(test_bad_scale_faults);
+    RUN(test_small_scale_error_is_accepted);
+    RUN(test_unhomed_jog_is_slow_and_has_no_limits);
+    RUN(test_set_home_command);
     RUN(test_buttons);
     RUN(test_core1_commands_run_on_core0);
+    RUN(test_core0_parks_for_flash_writes);
     printf("All motion tests passed!\n\n");
     return 0;
 }

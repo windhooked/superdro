@@ -17,6 +17,7 @@ add_executable(superdro
     src/els_engine.c
     src/els_ramp.c
     src/jog_ramp.c
+    src/travel.c
     src/els_fsm.c
     src/els.c
     src/protocol.c

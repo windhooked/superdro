@@ -5,11 +5,13 @@
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
+#include <unistd.h>
 #include "status.h"
 #include "config.h"
 #include "encoder.h"
 #include "els.h"
 #include "stepper.h"
+#include "travel.h"
 #include "pico/stdlib.h"
 #include "hardware/pio.h"
 #include "hardware/flash.h"
@@ -106,6 +108,67 @@ TEST(test_state_mapping) {
     assert(fault.state == STATE_ALARM && fault.els_fault == ELS_FAULT_ESTOP && fault.estop);
 }
 
+// Machine coordinates belong to the travel limits: zero and preset leave them alone
+TEST(test_machine_position) {
+    setup();
+    move_scale(SM_Z, 700);
+    status_snapshot_t s = build((els_status_t){0});
+    assert(!s.x_homed && !s.z_homed);
+
+    send("{\"cmd\":\"set_home\",\"axis\":\"z\"}\n");
+    move_scale(SM_Z, -400);
+    send("{\"cmd\":\"zero\",\"axis\":\"z\"}\n");
+    s = build((els_status_t){0});
+    assert(!s.x_homed && s.z_homed);
+    ASSERT_MM(s.z_mach_mm, -2.0f);
+    ASSERT_MM(s.z_pos_mm, 0.0f);
+    send("{\"cmd\":\"preset\",\"axis\":\"z\",\"value\":50}\n");
+    ASSERT_MM(build((els_status_t){0}).z_mach_mm, -2.0f);
+}
+
+// Run fn with stdout going to a file, and return what it printed
+static const char *capture(void (*fn)(void)) {
+    static char out[4096];
+    fflush(stdout);
+    int saved = dup(1);
+    FILE *f = tmpfile();
+    dup2(fileno(f), 1);
+    fn();
+    fflush(stdout);
+    dup2(saved, 1);
+    close(saved);
+    rewind(f);
+    out[fread(out, 1, sizeof(out) - 1, f)] = 0;
+    fclose(f);
+    return out;
+}
+
+static void send_config_list(void) { send("{\"cmd\":\"config_list\"}\n"); }
+static void send_status(void) {
+    status_snapshot_t s = build((els_status_t){ .state = ELS_STATE_THREADING_ENGAGED,
+        .fault = ELS_FAULT_SCALE_MISMATCH, .z_pos_steps = INT32_MIN, .x_pos_steps = INT32_MIN,
+        .c_pos_steps = INT32_MIN, .spindle_count = INT32_MIN,
+        .z_backlog = INT32_MIN, .x_backlog = INT32_MIN });
+    protocol_send_status(&s);
+}
+
+// Messages must fit their buffer even with long values
+TEST(test_messages_are_complete) {
+    setup();
+    config_set("z_travel_min_mm", "-12345.678");
+    config_set("x_travel_min_mm", "-12345.678");
+    const char *list = capture(send_config_list);
+    assert(strstr(list, "\"z_travel_min_mm\":-12345"));
+    assert(strstr(list, "\"x_travel_max_mm\":"));
+    assert(strcmp(list + strlen(list) - 3, "}}\n") == 0);
+
+    assert(strstr(capture(send_status), "\"x_mach\":null,\"z_mach\":null,"));
+    travel_set_home(AXIS_X, -1234.5f);
+    const char *status = capture(send_status);
+    assert(strstr(status, "\"x_mach\":-1234.500,\"z_mach\":null,"));
+    assert(status[strlen(status) - 2] == '}');
+}
+
 int main(void) {
     printf("Status tests:\n");
     RUN(test_position_follows_scales);
@@ -113,6 +176,8 @@ int main(void) {
     RUN(test_zero_command);
     RUN(test_preset_command);
     RUN(test_state_mapping);
+    RUN(test_machine_position);
+    RUN(test_messages_are_complete);
     printf("All status tests passed!\n\n");
     return 0;
 }

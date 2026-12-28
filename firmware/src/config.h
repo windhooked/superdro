@@ -46,7 +46,8 @@ typedef struct {
     uint32_t x_max_step_rate;           // default: 200000
     uint32_t c_max_step_rate;           // default: 10000 (VFD opto limit)
 
-    // ELS — per-axis soft limits (in steps; INT32_MIN/MAX = disabled)
+    // Unused: limits come from {z,x}_travel_{min,max}_mm (see travel.h). Kept so that
+    // configurations already saved in flash still match this layout.
     int32_t  z_soft_min_steps;
     int32_t  z_soft_max_steps;
     int32_t  x_soft_min_steps;

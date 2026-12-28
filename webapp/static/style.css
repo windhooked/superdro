@@ -194,6 +194,22 @@ body {
     letter-spacing: 0.5px;
 }
 
+.axis-limits {
+    font-size: 10px;
+    font-weight: 600;
+    color: var(--dim);
+}
+
+.axis-limits.off {
+    color: #FFAA00;
+}
+
+.dialog p {
+    margin-bottom: 16px;
+    max-width: 320px;
+    line-height: 1.4;
+}
+
 .axis-readout {
     flex: 1;
     font-family: 'JetBrains Mono', 'Fira Code', 'SF Mono', 'Menlo', 'Courier New', monospace;

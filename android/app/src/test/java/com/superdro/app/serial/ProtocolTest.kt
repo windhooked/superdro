@@ -136,4 +136,18 @@ class ProtocolTest {
     fun `resetFaultCommand generates correct JSON`() {
         assertEquals("""{"cmd":"reset_fault"}""", Protocol.resetFaultCommand())
     }
+
+    @Test
+    fun `setHomeCommand generates correct JSON`() {
+        assertEquals("""{"cmd":"set_home","axis":"z","pos":0}""", Protocol.setHomeCommand("z"))
+    }
+
+    @Test
+    fun `an axis is homed only when it reports a machine position`() {
+        val base = """"pos":{"x":0,"z":0},"rpm":0"""
+        val some = Protocol.parseStatus("""{$base,"x_mach":null,"z_mach":-1.5}""")!!
+        assertEquals(false, some.xHomed)
+        assertEquals(true, some.zHomed)
+        assertEquals(false, Protocol.parseStatus("{$base}")!!.zHomed)
+    }
 }

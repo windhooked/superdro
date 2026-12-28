@@ -14,6 +14,9 @@ typedef unsigned int uint;
 #ifndef __not_in_flash_func
 #define __not_in_flash_func(name) name
 #endif
+#ifndef __no_inline_not_in_flash_func
+#define __no_inline_not_in_flash_func(name) name
+#endif
 
 // Time (must be declared before use)
 extern uint64_t _mock_time_us;

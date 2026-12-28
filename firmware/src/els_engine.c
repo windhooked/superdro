@@ -83,8 +83,9 @@ int32_t __not_in_flash_func(els_engine_axis_flush)(els_axis_state_t *ax,
         bool forward = (ax->backlog > 0);
         int32_t next = ax->position + (forward ? 1 : -1);
 
-        // Soft limit check before emitting
-        if (next > ax->soft_max_steps || next < ax->soft_min_steps) {
+        // Limit check before emitting. Only the limit ahead counts, so an axis
+        // that is already outside can still be moved back in.
+        if (forward ? next > ax->soft_max_steps : next < ax->soft_min_steps) {
             return -1;  // FAULT: would cross limit
         }
 

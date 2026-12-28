@@ -7,7 +7,9 @@ data class MachineState(
     val state: String = "idle",
     val feedHold: Boolean = false,
     val estop: Boolean = false,
-    val fault: String = "none"
+    val fault: String = "none",
+    val xHomed: Boolean = false,   // travel limits are only active once homed
+    val zHomed: Boolean = false
 )
 
 /** Operator message for the current alarm, or null when there is none. */

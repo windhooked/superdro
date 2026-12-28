@@ -83,7 +83,12 @@ See `docs/els-bring-up.md` for the full step-by-step procedure. This section is 
 - [ ] `els_disengage()` stops Z motion, state = IDLE
 
 ### Step 3 — Soft limits
+- [ ] After power-up both UIs show NO LIMITS, and a jog runs at 5 mm/s at most
+- [ ] HOME on each axis → LIMITS ON; ZERO and SET do not change where the limits are
+- [ ] Jog into each limit at full speed: slows down and stops inside it, no fault
 - [ ] Carriage at Z_min: further threading attempt faults with SOFT_LIMIT
+- [ ] Z scale unplugged: jog faults with SCALE_MISMATCH within a few mm
+- [ ] `config_save` keeps the settings after a power cycle; refused while an axis moves
 - [ ] RESET clears fault, returns to IDLE
 
 ### Step 4 — Feed hold / resume

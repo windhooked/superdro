@@ -4,6 +4,7 @@
 #include "els.h"
 #include "els_fsm.h"   // CMD_* opcodes, els_fsm_event
 #include "stepper.h"   // stepper_axis_t
+#include "travel.h"
 #include <stdio.h>
 #include <string.h>
 #include <stdlib.h>
@@ -113,14 +114,22 @@ static const char *els_fault_str(els_fault_code_t f) {
         case ELS_FAULT_ESTOP:           return "estop";
         case ELS_FAULT_BAD_RATIO:       return "bad_ratio";
         case ELS_FAULT_MULTISTART_PPR:  return "multistart_ppr";
+        case ELS_FAULT_SCALE_MISMATCH:  return "scale_mismatch";
         default:                        return "unknown";
     }
 }
 
 // ---- Status serialisation ----
 
+static const char *mm_or_null(char *out, size_t len, bool valid, float mm) {
+    if (valid) snprintf(out, len, "%.3f", mm);
+    else       snprintf(out, len, "null");
+    return out;
+}
+
 void protocol_send_status(const status_snapshot_t *s) {
     char buf[TX_BUF_SIZE];
+    char x_mach[16], z_mach[16];
     const char *state_str;
     switch (s->state) {
         case STATE_IDLE:      state_str = "idle"; break;
@@ -139,6 +148,7 @@ void protocol_send_status(const status_snapshot_t *s) {
         "\"z_backlog\":%ld,\"x_backlog\":%ld,"
         "\"z_pos_steps\":%ld,\"x_pos_steps\":%ld,"
         "\"spindle_count\":%ld,\"c_pos\":%ld,"
+        "\"x_mach\":%s,\"z_mach\":%s,"
         "\"index_latched\":%s,\"estop\":%s}",
         s->x_pos_mm, s->z_pos_mm, s->rpm, state_str,
         s->feed_hold ? "true" : "false",
@@ -148,6 +158,8 @@ void protocol_send_status(const status_snapshot_t *s) {
         (long)s->z_backlog, (long)s->x_backlog,
         (long)s->z_pos_steps, (long)s->x_pos_steps,
         (long)s->spindle_count, (long)s->c_pos_steps,
+        mm_or_null(x_mach, sizeof(x_mach), s->x_homed, s->x_mach_mm),
+        mm_or_null(z_mach, sizeof(z_mach), s->z_homed, s->z_mach_mm),
         s->index_latched ? "true" : "false",
         s->estop ? "true" : "false");
     json_send(buf);
@@ -229,8 +241,14 @@ static void handle_command(const char *json) {
         }
 
     } else if (strcmp(cmd, "config_save") == 0) {
-        config_save();
-        protocol_send_ack("config_save", true, NULL);
+        // Neither core may run from flash while it is erased and written
+        if (els_fsm_park_core0()) {
+            config_save();
+            els_fsm_release_core0();
+            protocol_send_ack("config_save", true, NULL);
+        } else {
+            protocol_send_ack("config_save", false, "stop motion first");
+        }
 
     } else if (strcmp(cmd, "config_list") == 0) {
         char buf[TX_BUF_SIZE];
@@ -246,9 +264,9 @@ static void handle_command(const char *json) {
             "x_scale_resolution_mm", "x_is_diameter",
             // ELS — step rates
             "z_max_step_rate", "x_max_step_rate", "c_max_step_rate",
-            // ELS — soft limits
-            "z_soft_min_steps", "z_soft_max_steps",
-            "x_soft_min_steps", "x_soft_max_steps",
+            // Travel limits
+            "z_travel_min_mm", "z_travel_max_mm",
+            "x_travel_min_mm", "x_travel_max_mm",
             // ELS — backlog
             "z_backlog_threshold", "x_backlog_threshold",
             // ELS — ramp
@@ -379,8 +397,28 @@ static void handle_command(const char *json) {
         json_get_int(json, "ms", &ms);
         if (els_jog_start(axis, dir > 0 ? 1 : -1, ms > 0 ? (uint32_t)ms : 0u)) {
             protocol_send_ack("jog", true, NULL);
+        } else if (travel_at_limit(axis, dir > 0)) {
+            protocol_send_ack("jog", false, "at travel limit");
         } else {
             protocol_send_ack("jog", false, "jog failed");
+        }
+
+    // set_home: {"cmd":"set_home","axis":"z","pos":0}
+    // Makes the current position "pos" in machine coordinates (default 0), which
+    // is what the travel limits are measured in. Needed after every power-up.
+    } else if (strcmp(cmd, "set_home") == 0) {
+        stepper_axis_t axis;
+        float pos = 0.0f;
+        els_state_t st = els_get_state();
+        json_get_float(json, "pos", &pos);
+        if (!json_get_axis(json, &axis)) {
+            protocol_send_ack("set_home", false, "missing or unknown axis");
+        } else if (st != ELS_STATE_IDLE && st != ELS_STATE_FAULT) {
+            protocol_send_ack("set_home", false, "stop motion first");
+        } else if (!travel_set_home(axis, pos)) {
+            protocol_send_ack("set_home", false, "axis has no scale");
+        } else {
+            protocol_send_ack("set_home", true, NULL);
         }
 
     // jog_stop: {"cmd":"jog_stop"} or {"cmd":"jog_stop","axis":0}
