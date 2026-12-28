@@ -54,7 +54,7 @@ superdro/
 - [x] `src/els.c/.h` — shim API: `els_set_pitch`, `els_engage`, `els_disengage`, `els_feed_hold`, `els_resume`
 - [x] `src/config.c` — flash buffer enlarged to sector size; `config_get_mutable()` for dynamic thread table
 - [x] `src/stepper.c/.h` — multi-axis refactor (Z/X/C), PIO Z stepper driver
-- [x] `firmware/test/` — full unit test suite (11 targets), host-compiled with mocked Pico SDK
+- [x] `firmware/test/` — full unit test suite (13 targets), host-compiled with mocked Pico SDK
 - [ ] `src/protocol.c` — new JSON command parsers (arm, feed, jog, disengage, feed_hold, resume, reset_fault) + new status fields
 - [ ] Hardware bring-up (see `docs/els-bring-up.md`)
 

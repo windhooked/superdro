@@ -83,6 +83,21 @@ TEST(test_x_axis_preset) {
     ASSERT_FLOAT_EQ(pos.position_mm, 10.0f, 0.001f);
 }
 
+TEST(test_preset_rounds_to_nearest_count) {
+    reset_mocks();
+    config_load();
+    encoder_init();
+    encoder_update();
+
+    // Every 5 um step from -20 mm to +20 mm must land on its own count
+    for (int32_t n = -4000; n <= 4000; n++) {
+        x_axis_preset((float)n * 0.005f);
+        z_axis_preset((float)n * 0.005f);
+        assert(x_axis_read().raw_count == n);
+        assert(z_axis_read().raw_count == n);
+    }
+}
+
 TEST(test_x_axis_negative) {
     reset_mocks();
     config_load();
@@ -162,6 +177,7 @@ int main(void) {
     RUN(test_x_axis_position);
     RUN(test_x_axis_zero);
     RUN(test_x_axis_preset);
+    RUN(test_preset_rounds_to_nearest_count);
     RUN(test_x_axis_negative);
     RUN(test_z_axis_position);
     RUN(test_z_axis_zero);

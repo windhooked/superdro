@@ -9,6 +9,7 @@
 #include "els.h"
 #include "protocol.h"
 #include "safety.h"
+#include "status.h"
 
 // Core 1 entry: USB protocol + housekeeping (~50 Hz)
 static void core1_main(void) {
@@ -19,33 +20,8 @@ static void core1_main(void) {
 
         const els_status_t *st = els_status_read();
         if (st) {
-            const machine_config_t *cfg = config_get_all();
-            status_snapshot_t snap = {
-                .rpm           = st->spindle_rpm,
-                .estop         = st->estop,
-                .pitch_mm      = els_get_pitch(),
-                // ELS Phase 2
-                .els_state     = st->state,
-                .els_fault     = st->fault,
-                .z_backlog     = st->z_backlog,
-                .x_backlog     = st->x_backlog,
-                .spindle_count = st->spindle_count,
-                .c_pos_steps   = st->c_pos_steps,
-                .index_latched = st->index_latched,
-            };
-
-            if (cfg->z_steps_per_mm > 0.0f)
-                snap.z_pos_mm = (float)st->z_pos_steps / cfg->z_steps_per_mm;
-            if (cfg->x_steps_per_mm > 0.0f)
-                snap.x_pos_mm = (float)st->x_pos_steps / cfg->x_steps_per_mm;
-
-            snap.state = (st->state == ELS_STATE_THREADING_ENGAGED) ? STATE_THREADING :
-                         (st->state == ELS_STATE_THREADING_HOLD)    ? STATE_FEED_HOLD  :
-                         (st->state == ELS_STATE_JOG)               ? STATE_JOGGING    :
-                         (st->state == ELS_STATE_FAULT)             ? STATE_ALARM      :
-                                                                       STATE_IDLE;
-            snap.feed_hold = (st->state == ELS_STATE_THREADING_HOLD);
-
+            status_snapshot_t snap;
+            status_build(&snap, st);
             protocol_send_status(&snap);
         }
 

@@ -35,5 +35,8 @@ bool _mock_tx_fifo_full[4] = {false};
 // Mock GPIO output state
 bool _mock_gpio_state[32] = {false};
 
+// Mock serial input
+const char *_mock_rx_input = 0;
+
 // Mock watchdog
 int _mock_watchdog_fed = 0;

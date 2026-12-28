@@ -9,7 +9,7 @@ ELS_SRCS = $(SRC_DIR)/els_engine.c $(SRC_DIR)/els_ramp.c
 FSM_SRCS = $(SRC_DIR)/els_fsm.c $(ELS_SRCS)
 TESTS = test_config test_protocol test_encoder test_stepper test_els \
         test_bresenham test_ramp test_ratio test_softlimit test_fsm test_multistart \
-        test_spindle
+        test_spindle test_status
 
 .PHONY: all clean test
 
@@ -56,6 +56,9 @@ test_multistart: test_multistart.c
 	$(CC) $(CFLAGS) -o $@ $^
 
 test_spindle: test_spindle.c $(SRC_DIR)/spindle.c $(SRC_DIR)/config.c $(MOCK_SRCS)
+	$(CC) $(CFLAGS) -o $@ $^ $(LDFLAGS)
+
+test_status: test_status.c $(SRC_DIR)/status.c $(SRC_DIR)/protocol.c $(SRC_DIR)/encoder.c $(SRC_DIR)/els.c $(SRC_DIR)/stepper.c $(SRC_DIR)/config.c $(FSM_SRCS) $(MOCK_SRCS) $(MOCK_SPINDLE)
 	$(CC) $(CFLAGS) -o $@ $^ $(LDFLAGS)
 
 clean:

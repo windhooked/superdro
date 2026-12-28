@@ -20,6 +20,7 @@ firmware/test/test_softlimit
 firmware/test/test_fsm
 firmware/test/test_multistart
 firmware/test/test_spindle
+firmware/test/test_status
 tests/e2e/firmware_sim
 
 # Debug symbols

@@ -19,6 +19,7 @@ add_executable(superdro
     src/els_fsm.c
     src/els.c
     src/protocol.c
+    src/status.c
     src/safety.c
 )
 

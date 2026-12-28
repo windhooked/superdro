@@ -23,6 +23,7 @@ firmware/src/
 ├── els_ramp.h/.c     NEW — trapezoidal velocity profile, per-axis
 ├── els_fsm.h/.c      NEW — mode FSM: 9 states, total transitions, button/JSON paths
 ├── els.h/.c          REWRITE — public shim: retains old API, routes to new engine/FSM
+├── status.h/.c       NEW — builds the UI status snapshot (scale positions + ELS state)
 ├── protocol.h/.c     extended — new JSON commands + status fields for ELS
 └── safety.h/.c       unchanged (FAULT propagated via existing safety_alarm path)
 
@@ -747,10 +748,14 @@ New JSON fields in status tx (`status_snapshot_t` equivalent):
   "els_fault": 0,
   "z_backlog": 0,
   "x_backlog": 0,
+  "z_pos_steps": 0,
+  "x_pos_steps": 0,
   "index_latched": false,
   "c_pos": 0
 }
 ```
+
+`pos.x` / `pos.z` are measured by the glass scales. `z_pos_steps` / `x_pos_steps` are the steps commanded by the ELS; they do not move the DRO.
 
 New JSON commands in rx parser:
 

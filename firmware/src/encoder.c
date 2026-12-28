@@ -1,3 +1,4 @@
+#include <math.h>
 #include "encoder.h"
 #include "config.h"
 #include "pins.h"
@@ -51,7 +52,7 @@ void x_axis_zero(void) {
 void x_axis_preset(float value_mm) {
     const machine_config_t *cfg = config_get_all();
     if (cfg->x_scale_resolution_mm > 0.0f) {
-        int32_t target_counts = (int32_t)(value_mm / cfg->x_scale_resolution_mm);
+        int32_t target_counts = (int32_t)lroundf(value_mm / cfg->x_scale_resolution_mm);
         x_offset = x_count - target_counts;
     }
 }
@@ -73,7 +74,7 @@ void z_axis_zero(void) {
 void z_axis_preset(float value_mm) {
     const machine_config_t *cfg = config_get_all();
     if (cfg->z_scale_resolution_mm > 0.0f) {
-        int32_t target_counts = (int32_t)(value_mm / cfg->z_scale_resolution_mm);
+        int32_t target_counts = (int32_t)lroundf(value_mm / cfg->z_scale_resolution_mm);
         z_offset = z_count - target_counts;
     }
 }

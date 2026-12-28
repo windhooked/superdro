@@ -120,6 +120,7 @@ void protocol_send_status(const status_snapshot_t *s) {
         "\"fh\":%s,\"pitch\":%.3f,"
         "\"els_state\":\"%s\",\"els_fault\":\"%s\","
         "\"z_backlog\":%ld,\"x_backlog\":%ld,"
+        "\"z_pos_steps\":%ld,\"x_pos_steps\":%ld,"
         "\"spindle_count\":%ld,\"c_pos\":%ld,"
         "\"index_latched\":%s,\"estop\":%s}",
         s->x_pos_mm, s->z_pos_mm, s->rpm, state_str,
@@ -128,6 +129,7 @@ void protocol_send_status(const status_snapshot_t *s) {
         els_state_str(s->els_state),
         els_fault_str(s->els_fault),
         (long)s->z_backlog, (long)s->x_backlog,
+        (long)s->z_pos_steps, (long)s->x_pos_steps,
         (long)s->spindle_count, (long)s->c_pos_steps,
         s->index_latched ? "true" : "false",
         s->estop ? "true" : "false");

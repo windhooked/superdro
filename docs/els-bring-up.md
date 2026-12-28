@@ -55,7 +55,7 @@ cd firmware/test
 make test
 ```
 
-**Pass criteria:** All 11 test suites exit 0:
+**Pass criteria:** All 13 test suites exit 0:
 - `test_bresenham`: zero drift at 50+ ratios over 1M edges
 - `test_ramp`: trapezoidal profile, idle after disengage
 - `test_ratio`: GCD reduction, invalid ratio rejection, PPR divisibility

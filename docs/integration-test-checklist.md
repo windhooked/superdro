@@ -16,8 +16,9 @@
 - [ ] No crash on rapid connect/disconnect
 
 ## DRO Display
-- [ ] X position updates when scale moves
-- [ ] Z position displays (placeholder for Phase 1)
+- [ ] X and Z positions update when their scales move
+- [ ] X and Z positions follow the scales when the axes are moved by hand, steppers off
+- [ ] Fast hand traverse out and back returns to the same reading (no lost counts)
 - [ ] RPM updates when spindle turns
 - [ ] RPM reads 0 when spindle stopped
 - [ ] RPM reading is stable (no flicker at constant speed)

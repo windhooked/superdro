@@ -60,6 +60,12 @@ static inline uint32_t to_ms_since_boot(absolute_time_t t) { return (uint32_t)(t
 
 // Error codes
 #define PICO_ERROR_TIMEOUT (-1)
-static inline int getchar_timeout_us(uint32_t us) { (void)us; return PICO_ERROR_TIMEOUT; }
+// Serial input: point at a string to have it read one character at a time
+extern const char *_mock_rx_input;
+static inline int getchar_timeout_us(uint32_t us) {
+    (void)us;
+    if (_mock_rx_input && *_mock_rx_input) return *_mock_rx_input++;
+    return PICO_ERROR_TIMEOUT;
+}
 
 #endif // MOCK_PICO_STDLIB_H
