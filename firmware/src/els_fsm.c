@@ -37,6 +37,7 @@ static int32_t  s_spindle_delta  = 0;
 static uint32_t s_spindle_rate   = 0;
 
 // Threading config
+static int32_t  s_behind      = 0;    // counts the spindle is behind its furthest point
 static uint8_t  s_starts      = 1;
 static uint8_t  s_start_idx   = 0;
 
@@ -240,6 +241,21 @@ static void __not_in_flash_func(jog_step)(void) {
     }
 }
 
+// A spindle at rest or turning slowly rocks back and forth by a few counts. The thread
+// only follows it to new ground, so the axis waits meanwhile and loses nothing.
+// Returns false once the spindle is really turning back: by more than 1% of a turn.
+static bool __not_in_flash_func(thread_progress)(void) {
+    int32_t rev       = (int32_t)config_get_all()->spindle_counts_per_rev;
+    int32_t tolerance = rev / 100 > 8 ? rev / 100 : 8;
+    s_behind -= s_spindle_delta;
+    s_spindle_delta = 0;
+    if (s_behind < 0) {
+        s_spindle_delta = -s_behind;
+        s_behind = 0;
+    }
+    return s_behind <= tolerance;
+}
+
 // Count spindle movement during a hold. Once a resume is requested, carry on when
 // the spindle is back at the angle where the hold began: the axis has not moved
 // and is then a whole number of leads behind, so the tool meets the same groove.
@@ -294,6 +310,7 @@ static void __not_in_flash_func(process_command)(uint32_t word) {
             enter_fault(ELS_FAULT_BAD_RATIO);
             break;
         }
+        s_behind = 0;
 
         uint32_t offset_pulses = (uint32_t)(s_start_idx *
             (cfg->spindle_counts_per_rev / s_starts));
@@ -406,7 +423,7 @@ static void __not_in_flash_func(process_command)(uint32_t word) {
         // already queued finish, so the step count stays true.
         switch (s_state) {
         case ELS_STATE_THREADING_ENGAGED:
-            s_hold_phase = 0;
+            s_hold_phase = -s_behind;
             s_resume_pending = false;
             s_state = ELS_STATE_THREADING_HOLD;
             break;
@@ -498,17 +515,18 @@ void __not_in_flash_func(els_fsm_step)(void) {
     switch (s_state) {
 
     case ELS_STATE_THREADING_ARMED:
-        // Detect reversal before index fires
-        if (s_spindle_delta < 0 || spindle_index_fault()) {
-            enter_fault(spindle_index_fault() ? ELS_FAULT_INDEX_LOST : ELS_FAULT_REVERSAL);
+        if (spindle_index_fault()) {
+            enter_fault(ELS_FAULT_INDEX_LOST);
             break;
         }
         if (spindle_index_latched()) {
+            s_behind = 0;      // the thread is measured from here
             spindle_index_latch_clear();
             els_engine_axis_reset(&s_engine[AXIS_Z]);
             s_state = ELS_STATE_THREADING_ENGAGED;
             // fall through to advance on this tick
         } else {
+            if (!thread_progress()) enter_fault(ELS_FAULT_REVERSAL);
             break;
         }
         // fall through
@@ -518,7 +536,7 @@ void __not_in_flash_func(els_fsm_step)(void) {
             enter_fault(ELS_FAULT_INDEX_LOST);
             break;
         }
-        if (s_spindle_delta < 0) {
+        if (!thread_progress()) {
             enter_fault(ELS_FAULT_REVERSAL);
             break;
         }
@@ -533,6 +551,7 @@ void __not_in_flash_func(els_fsm_step)(void) {
             enter_fault(ELS_FAULT_INDEX_LOST);
             break;
         }
+        s_behind = 0;
         follow_start(&s_slave[AXIS_Z].speed);
         s_state = ELS_STATE_THREADING_ENGAGED;
         advance_or_fault(AXIS_Z);

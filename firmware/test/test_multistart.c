@@ -19,7 +19,7 @@
 #include <stdlib.h>
 
 // ---- Reference model of spindle multi-start countdown state machine ----
-// Mirrors spindle.c g_waiting_index / g_waiting_offset / g_offset_remain.
+// Same rule as spindle.c, which goes by the count instead of counting edges down.
 
 typedef struct {
     bool     waiting_index;

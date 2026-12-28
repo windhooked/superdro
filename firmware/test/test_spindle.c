@@ -130,6 +130,34 @@ TEST(test_index_latch_with_offset) {
     assert(spindle_index_latched());
 }
 
+TEST(test_offset_is_not_miscounted_by_vibration) {
+    spindle_arm_start_offset(10);
+    step(+1, true);
+    for (int i = 0; i < 6; i++) step(+1, false);
+    for (int i = 0; i < 5; i++) step(-1, false);
+    for (int i = 0; i < 8; i++) step(+1, false);       // 9 past the index
+    spindle_update();
+    assert(!spindle_index_latched());
+    step(+1, false);
+    spindle_update();
+    assert(spindle_index_latched());
+}
+
+TEST(test_start_needs_a_forward_index) {
+    spindle_arm_start_offset(0);
+    step(+1, false);
+    step(-1, true);
+    step(-1, false);
+    spindle_update();
+    assert(!spindle_index_latched());
+    step(+1, true);
+    spindle_update();
+    assert(spindle_index_latched());
+    step(+1, false);
+    _mock_time_us += 100;
+    spindle_update();
+}
+
 // ---- Index check ----
 
 // Turn n counts forward or back, with an index pulse one edge wide every `cpr` counts,
@@ -228,6 +256,8 @@ int main(void) {
     RUN(test_index_ignored_until_armed);
     RUN(test_index_latch);
     RUN(test_index_latch_with_offset);
+    RUN(test_offset_is_not_miscounted_by_vibration);
+    RUN(test_start_needs_a_forward_index);
     RUN(test_index_ok_at_changing_speed);
     RUN(test_index_ok_after_turning_back);
     RUN(test_index_missing);

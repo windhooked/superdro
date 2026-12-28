@@ -221,7 +221,11 @@ and 800 RPM, and check the run-in with a scribe pass before cutting.
 1. Engage threading at 1.0 mm pitch; spin spindle forward.
 2. Reverse spindle direction mid-pass.
 
-**Pass criteria:** State immediately → `ELS_FAULT_REVERSAL`. Z stops cleanly. No spurious steps.
+**Pass criteria:** State → `ELS_FAULT_REVERSAL` within 1% of a turn (3.6°). Z stops cleanly and never steps back.
+
+3. Arm again with the spindle stopped, then tap and rock the chuck by about 1°. Do the same with the spindle stopped in mid thread.
+
+**Pass criteria:** No fault and no Z movement. The thread carries on when the spindle turns forward.
 
 **Procedure B (feed mode tracks reversal):**
 1. Engage feed mode on Z axis; spin forward 5 revolutions, then reverse 5.

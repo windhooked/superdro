@@ -41,11 +41,10 @@ type Manager struct {
 	connected bool
 
 	// Sim ELS state (protected by mu)
-	simPitch       float64
-	simDir         string
-	simRetractMode string
+	simPitch       float64 // 0 until set
 	simPass        int
 	simEngaged     bool
+	simEngagedAt   time.Time          // the thread starts simIndexWait later
 	simHeld        bool               // feed hold while engaged
 	simHome        map[string]float64 // position of machine zero, by axis
 	simHomePending map[string]bool
@@ -61,9 +60,6 @@ func NewManager(cfg Config, logger *zap.Logger) *Manager {
 		logger:         logger.Named("serial"),
 		statusCh:       make(chan json.RawMessage, 64),
 		commandCh:      make(chan json.RawMessage, 32),
-		simPitch:       1.5,
-		simDir:         "rh",
-		simRetractMode: "rapid",
 		simHome:        map[string]float64{},
 		simHomePending: map[string]bool{},
 	}
@@ -315,6 +311,29 @@ func isACK(data []byte) bool {
 
 // --- Simulated mode ---
 
+// Time from ENGAGE to the spindle index. Longer than on a machine, so that it can be seen.
+const simIndexWait = 1500 * time.Millisecond
+
+func simAck(cmd, refused string) json.RawMessage {
+	ack := map[string]interface{}{"ack": cmd, "ok": refused == ""}
+	if refused != "" {
+		ack["err"] = refused
+	}
+	data, _ := json.Marshal(ack)
+	return data
+}
+
+// refuseThread says why a thread cannot be set up, as the firmware does. Empty if it can.
+func (m *Manager) refuseThread(dir string) string {
+	if dir != "" && dir != "rh" {
+		return "only right-hand threads are supported"
+	}
+	if m.simEngaged {
+		return "stop the present motion first"
+	}
+	return ""
+}
+
 func (m *Manager) runSimulated(ctx context.Context) {
 	m.logger.Info("Simulated serial mode active")
 	m.sendMeta(true, "simulated")
@@ -336,18 +355,19 @@ func (m *Manager) runSimulated(ctx context.Context) {
 				engaged := m.simEngaged
 				held := m.simHeld
 				pitch := m.simPitch
-				dir := m.simDir
-				retract := m.simRetractMode
+				armed := engaged && time.Since(m.simEngagedAt) < simIndexWait
 				pass := m.simPass
 				targetDepth := m.simTargetDepth
 				totalPasses := m.simTotalPasses
 				m.mu.Unlock()
 
-				state := "idle"
-				if engaged && held {
-					state = "feed_hold"
+				state, elsState := "idle", "idle"
+				if armed {
+					elsState = "threading_armed"
+				} else if engaged && held {
+					state, elsState = "feed_hold", "threading_hold"
 				} else if engaged {
-					state = "threading"
+					state, elsState = "threading", "threading_engaged"
 					passTimer += 0.02
 					if passTimer >= 5.0 {
 						passTimer = 0
@@ -369,7 +389,7 @@ func (m *Manager) runSimulated(ctx context.Context) {
 				} else {
 					passTimer = 0
 					if math.Mod(t, 30.0) > 28.0 {
-						state = "alarm"
+						state, elsState = "alarm", "fault"
 					}
 				}
 
@@ -378,9 +398,11 @@ func (m *Manager) runSimulated(ctx context.Context) {
 						"x": 10.0 * math.Sin(t*0.6),
 						"z": -25.0 + 25.0*math.Cos(t*0.3),
 					},
-					"rpm":   math.Max(0, 800.0+200.0*math.Sin(t*0.1)+50.0*rand.Float64()),
-					"state": state,
-					"fh":    engaged && held,
+					"rpm":       math.Max(0, 800.0+200.0*math.Sin(t*0.1)+50.0*rand.Float64()),
+					"state":     state,
+					"fh":        engaged && held,
+					"pitch":     pitch,
+					"els_state": elsState,
 				}
 				pos := status["pos"].(map[string]interface{})
 				m.mu.Lock()
@@ -397,10 +419,7 @@ func (m *Manager) runSimulated(ctx context.Context) {
 				}
 				m.mu.Unlock()
 				if engaged {
-					status["pitch"] = pitch
-					status["dir"] = dir
 					status["pass"] = pass
-					status["retract"] = retract
 					status["target_depth"] = targetDepth
 					status["total_passes"] = totalPasses
 				}
@@ -527,54 +546,41 @@ func (m *Manager) handleSimCommand(cmd json.RawMessage) {
 		}
 		json.Unmarshal(cmd, &full)
 		m.mu.Lock()
-		if full.Pitch > 0 {
+		refused := m.refuseThread(full.Dir)
+		if refused == "" && full.Pitch <= 0 {
+			refused = "invalid pitch or would exceed max step rate"
+		}
+		if refused == "" {
 			m.simPitch = full.Pitch
 		}
-		if full.Dir == "rh" || full.Dir == "lh" {
-			m.simDir = full.Dir
-		}
 		m.mu.Unlock()
-		ack, _ = json.Marshal(map[string]interface{}{
-			"ack": "set_pitch",
-			"ok":  true,
-		})
-	case "set_retract":
-		var full struct {
-			Mode string `json:"mode"`
-		}
-		json.Unmarshal(cmd, &full)
-		m.mu.Lock()
-		if full.Mode == "rapid" || full.Mode == "spring" {
-			m.simRetractMode = full.Mode
-		}
-		m.mu.Unlock()
-		ack, _ = json.Marshal(map[string]interface{}{
-			"ack": "set_retract",
-			"ok":  true,
-		})
+		ack = simAck("set_pitch", refused)
 	case "engage":
 		var full struct {
+			Dir      string         `json:"dir"`
 			Schedule []simPassEntry `json:"schedule"`
-			Depth    float64        `json:"depth"`
 		}
 		json.Unmarshal(cmd, &full)
 		m.mu.Lock()
-		m.simEngaged = true
-		m.simPass = 1
-		if len(full.Schedule) > 0 {
-			m.simSchedule = full.Schedule
-			m.simTotalPasses = len(full.Schedule)
-			m.simTargetDepth = full.Schedule[0].CumDepth
-		} else {
+		refused := m.refuseThread(full.Dir)
+		if refused == "" && m.simPitch <= 0 {
+			refused = "set a pitch first"
+		}
+		if refused == "" {
+			m.simEngaged = true
+			m.simEngagedAt = time.Now()
+			m.simPass = 1
 			m.simSchedule = nil
 			m.simTotalPasses = 0
 			m.simTargetDepth = 0
+			if len(full.Schedule) > 0 {
+				m.simSchedule = full.Schedule
+				m.simTotalPasses = len(full.Schedule)
+				m.simTargetDepth = full.Schedule[0].CumDepth
+			}
 		}
 		m.mu.Unlock()
-		ack, _ = json.Marshal(map[string]interface{}{
-			"ack": "engage",
-			"ok":  true,
-		})
+		ack = simAck("engage", refused)
 	case "disengage":
 		m.mu.Lock()
 		m.simEngaged = false
@@ -590,6 +596,9 @@ func (m *Manager) handleSimCommand(cmd json.RawMessage) {
 		})
 	case "feed_hold", "resume":
 		m.mu.Lock()
+		if parsed.Cmd == "feed_hold" && time.Since(m.simEngagedAt) < simIndexWait {
+			m.simEngaged = false // not started yet: a hold cancels it
+		}
 		m.simHeld = m.simEngaged && parsed.Cmd == "feed_hold"
 		m.mu.Unlock()
 		ack, _ = json.Marshal(map[string]interface{}{

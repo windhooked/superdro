@@ -119,6 +119,7 @@ static double stats_variation(stepper_axis_t a) {
 // ---- Simulated spindle ----
 
 static double  rpm, spindle_pos;
+static double  shake;                      // vibration, counts either way at 90 Hz
 static int32_t spindle_cnt;
 static double  spindle_t;
 static bool    idx_armed, idx_latched;
@@ -129,8 +130,8 @@ int32_t spindle_update(void) {
     spindle_pos += rpm / 60e6 * CPR * (now - spindle_t);
     spindle_t = now;
     int32_t before = spindle_cnt;
-    spindle_cnt = (int32_t)floor(spindle_pos);
-    if (idx_armed && before / CPR != spindle_cnt / CPR) { idx_latched = true; idx_armed = false; }
+    spindle_cnt = (int32_t)floor(spindle_pos + shake * sin(now * 90 * 6.2831853e-6));
+    if (idx_armed && spindle_cnt / CPR > before / CPR) { idx_latched = true; idx_armed = false; }
     return spindle_cnt - before;
 }
 int32_t  spindle_read_count(void)               { return spindle_cnt; }
@@ -190,7 +191,7 @@ static void setup_unhomed(void) {
     hand_mm[0] = hand_mm[1] = 0.0;
     scale_gain[0] = scale_gain[1] = 1.0;
     rate_bias = 1.0; rate_noise = 0; srand(1); idx_fault = false;
-    rpm = 0; idx_armed = idx_latched = false; fifo_full = false;
+    rpm = 0; shake = 0; idx_armed = idx_latched = false; fifo_full = false;
     spindle_t = (double)_mock_time_us;
     _mock_core_num = 0;
     els_init();
@@ -630,6 +631,102 @@ TEST(test_sudden_reversal_never_misdirects_a_step) {
 
 // ---- Travel limits ----
 
+// ---- Vibration ----
+
+// Run, checking that the thread carries on and the axis never steps back
+static void run_threading(double ms) {
+    for (int i = 0; i < (int)(ms * 1000 / LOOP_US); i++) {
+        int32_t pos = sim[AXIS_Z].pos;
+        tick();
+        assert(els_get_state() == ELS_STATE_THREADING_ENGAGED);
+        assert(sim[AXIS_Z].pos >= pos);
+    }
+}
+
+TEST(test_vibration_does_not_stop_a_thread) {
+    setup();
+    shake = 15;                             // 30 counts from end to end, 40 allowed
+    spindle_pos = spindle_cnt + 2000;
+    spindle_update();
+    assert(els_set_pitch(1.5f) && els_engage());
+    run_ms(300);                            // armed, spindle not turning
+    assert(els_get_state() == ELS_STATE_THREADING_ARMED);
+
+    for (rpm = 5; els_get_state() == ELS_STATE_THREADING_ARMED;) tick();
+    index_cnt = spindle_cnt / CPR * CPR;
+    run_threading(2000);
+    rpm = 0;    run_threading(500);         // stopped in mid thread
+    rpm = 60;   run_threading(3000);
+    rpm = 0; shake = 0; run_threading(100);
+    double ahead = 15 * 1.5 * 1000 / 6.0 / CPR;
+    assert(thread_lag(1.5f) > -1.0 - ahead && thread_lag(1.5f) < 5.0);
+}
+
+TEST(test_hold_while_behind_keeps_the_groove) {
+    setup();
+    engage_thread(3.0f, 60);
+    run_ms(1500);
+    rpm = 0;           run_threading(50);
+    spindle_pos -= 30; run_threading(1);    // rocks back, not a reversal
+    els_feed_hold();
+    assert(els_get_state() == ELS_STATE_THREADING_HOLD);
+    rpm = 60;
+    run_ms(2300);
+    els_resume();
+    for (int i = 0; i < 200000 && els_get_state() == ELS_STATE_THREADING_HOLD; i++) tick();
+    run_threading(1000);
+    double lead = 500.0;                    // steps
+    double off  = fmod(thread_lag(3.0f) + 10.0, lead) - 10.0;
+    assert(off > -1.0 && off < 2.0);        // 30 counts are 3.75 steps
+}
+
+TEST(test_reversal_still_stops_a_thread) {
+    for (int engaged = 0; engaged < 2; engaged++) {
+        setup();
+        if (engaged) { engage_thread(1.5f, 60); run_ms(500); }
+        else         { assert(els_set_pitch(1.5f) && els_engage()); }
+        rpm = 0;   run_ms(20);
+        int32_t pos = sim[AXIS_Z].pos, cnt = spindle_cnt;
+        rpm = -60;
+        for (int i = 0; i < 10000 && els_get_state() != ELS_STATE_FAULT; i++) tick();
+        assert(els_get_state() == ELS_STATE_FAULT);
+        assert(els_fsm_get_fault() == ELS_FAULT_REVERSAL);
+        assert(cnt - spindle_cnt <= CPR / 100 + 2);
+        assert(sim[AXIS_Z].pos == pos);
+    }
+}
+
+// ---- Engage command ----
+
+TEST(test_engage_command) {
+    setup();
+    send("{\"cmd\":\"engage\"}\n");
+    assert(els_get_state() == ELS_STATE_IDLE);          // no pitch yet
+
+    send("{\"cmd\":\"set_pitch\",\"pitch\":1.5,\"dir\":\"rh\"}\n");
+    send("{\"cmd\":\"engage\",\"dir\":\"rh\"}\n");
+    assert(els_get_state() == ELS_STATE_THREADING_ARMED);
+    send("{\"cmd\":\"disengage\"}\n");                 // cancelled before the index
+    assert(els_get_state() == ELS_STATE_IDLE);
+
+    send("{\"cmd\":\"engage\"}\n");
+    rpm = 200;
+    run_ms(1000);
+    assert(els_get_state() == ELS_STATE_THREADING_ENGAGED && sim[AXIS_Z].pos > 0);
+    send("{\"cmd\":\"disengage\"}\n");
+    assert(els_get_state() == ELS_STATE_IDLE);
+}
+
+TEST(test_left_hand_threads_are_refused) {
+    setup();
+    send("{\"cmd\":\"set_pitch\",\"pitch\":1.5}\n");
+    send("{\"cmd\":\"set_pitch\",\"pitch\":2.0,\"dir\":\"lh\"}\n");
+    assert(els_get_pitch() == 1.5f);
+    send("{\"cmd\":\"engage\",\"dir\":\"lh\"}\n");
+    send("{\"cmd\":\"arm\",\"pitch\":1.5,\"dir\":\"lh\"}\n");
+    assert(els_get_state() == ELS_STATE_IDLE);
+}
+
 TEST(test_jog_stops_inside_the_limits) {
     for (int dir = -1; dir <= 1; dir += 2) {
         setup_limits();
@@ -879,6 +976,11 @@ int main(void) {
     RUN(test_engage_repeats_the_same_start);
     RUN(test_index_fault_stops_the_thread);
     RUN(test_sudden_reversal_never_misdirects_a_step);
+    RUN(test_vibration_does_not_stop_a_thread);
+    RUN(test_hold_while_behind_keeps_the_groove);
+    RUN(test_reversal_still_stops_a_thread);
+    RUN(test_engage_command);
+    RUN(test_left_hand_threads_are_refused);
     RUN(test_jog_stops_inside_the_limits);
     RUN(test_limits_follow_moves_by_hand);
     RUN(test_feed_faults_before_crossing);

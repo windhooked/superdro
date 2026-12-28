@@ -34,7 +34,8 @@ static int8_t   g_edge_dir         = 0;     // direction of the last edge
 // Multi-start sync
 static bool     g_waiting_index  = false;
 static bool     g_waiting_offset = false;
-static uint32_t g_offset_remain  = 0;
+static uint32_t g_offset_pulses  = 0;
+static int32_t  g_offset_target  = 0;     // count at which the thread starts
 
 // Rate measurement
 static uint32_t g_last_update_us = 0;
@@ -123,12 +124,9 @@ int32_t __not_in_flash_func(spindle_update)(void) {
             g_edges_since_last++;
 
             // Count offset edges for multi-start sync
-            if (g_waiting_offset && g_offset_remain > 0) {
-                g_offset_remain--;
-                if (g_offset_remain == 0) {
-                    g_waiting_offset = false;
-                    g_index_latched  = true;
-                }
+            if (g_waiting_offset && g_count == g_offset_target) {
+                g_waiting_offset = false;
+                g_index_latched  = true;
             }
         }
 
@@ -136,12 +134,13 @@ int32_t __not_in_flash_func(spindle_update)(void) {
         if (new_i && !g_prev_i) {
             if (cpr > 0) check_index(cpr);
 
-            if (g_waiting_index) {
+            if (g_waiting_index && g_edge_dir > 0) {
                 g_waiting_index = false;
-                if (g_offset_remain == 0) {
+                if (g_offset_pulses == 0) {
                     g_index_latched = true;
                 } else {
                     g_waiting_offset = true;
+                    g_offset_target  = g_count + (int32_t)g_offset_pulses;
                 }
             }
         }
@@ -213,7 +212,7 @@ bool __not_in_flash_func(spindle_index_fault)(void) {
 void __not_in_flash_func(spindle_arm_start_offset)(uint32_t pulses) {
     g_waiting_index  = true;
     g_waiting_offset = false;
-    g_offset_remain  = pulses;
+    g_offset_pulses  = pulses;
     g_index_latched  = false;
     spindle_index_check_start();
 }

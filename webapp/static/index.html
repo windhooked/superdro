@@ -209,10 +209,9 @@
                     <div class="els-control-group">
                         <div class="els-control-label">DIRECTION</div>
                         <div class="els-btn-group">
-                            <button class="btn els-dir-btn active" data-dir="rh"
-                                    onclick="setElsDir('rh')">RH</button>
+                            <button class="btn els-dir-btn active" data-dir="rh">RH</button>
                             <button class="btn els-dir-btn" data-dir="lh"
-                                    onclick="setElsDir('lh')">LH</button>
+                                    disabled title="Left-hand threads are not supported yet">LH</button>
                         </div>
                     </div>
 
@@ -220,10 +219,10 @@
                     <div class="els-control-group">
                         <div class="els-control-label">RETRACT</div>
                         <div class="els-btn-group">
-                            <button class="btn els-retract-btn active" data-mode="rapid"
-                                    onclick="setElsRetract('rapid')">RAPID</button>
+                            <button class="btn els-retract-btn" data-mode="rapid"
+                                    disabled title="Automatic retract is not supported yet">RAPID</button>
                             <button class="btn els-retract-btn" data-mode="spring"
-                                    onclick="setElsRetract('spring')">SPRING</button>
+                                    disabled title="Automatic retract is not supported yet">SPRING</button>
                         </div>
                     </div>
 
@@ -304,6 +303,9 @@
             </div>
         </aside>
     </div>
+
+    <!-- Why the machine refused a command -->
+    <div id="notice" class="hidden" role="alert"></div>
 
     <!-- Alarm banner -->
     <div id="alarm-banner" class="hidden">

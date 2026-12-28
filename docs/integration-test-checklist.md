@@ -80,6 +80,9 @@ See `docs/els-bring-up.md` for the full step-by-step procedure. This section is 
 ### Step 2 — Single-start threading (M3×0.5)
 - [ ] `els_set_pitch(0.5)` + `els_engage()` → state = THREADING_ARMED
 - [ ] First index pulse → state transitions to THREADING_ENGAGED
+- [ ] Webapp: pick a pitch, ENGAGE with the spindle stopped → ARMED, CANCEL returns to DISENGAGED
+- [ ] Webapp: ENGAGE with the spindle turning → ENGAGED, Z follows, DISENGAGE stops it
+- [ ] Rocking the chuck by about 1° while armed or stopped in mid thread does not fault
 - [ ] Step pulses visible on LA at correct rate relative to spindle
 - [ ] `els_disengage()` stops Z motion, state = IDLE
 - [ ] M10×1.5 at 200, 500 and 800 RPM: no fault, and scribe passes at all three speeds share one groove after the run-in

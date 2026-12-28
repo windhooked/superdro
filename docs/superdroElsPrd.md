@@ -121,7 +121,7 @@ States: `IDLE`, `THREADING_ARMED`, `THREADING_ENGAGED`, `FEED_ENGAGED`, `JOG`, `
 Transitions must be total and documented. `FAULT` is sticky and requires an explicit user reset via the JSON protocol.
 
 **Spindle reversal semantics (per state):**
-- `THREADING_ARMED`, `THREADING_ENGAGED`: reversal detected → **FAULT**. Operator must retract and re-arm. Matches clough42 v1.4 and prevents accidental recut on the return pass.
+- `THREADING_ARMED`, `THREADING_ENGAGED`: reversal detected → **FAULT**. A reversal is more than 1% of a turn backwards (at least 8 counts): less than that is vibration, during which the axis waits at the furthest point and keeps its phase. Operator must retract and re-arm. Matches clough42 v1.4 and prevents accidental recut on the return pass.
 - `FEED_ENGAGED`, `TAPER_ENGAGED`: reversal tracks — accumulators walk back, direction bits flip atomically per axis, no loss of phase. Intended for conventional turning passes.
 - `JOG`, `INDEXING`, `IDLE`, `FAULT`: spindle direction is not slaved; reversal is ignored (but index-pulse interval sanity check still runs in `INDEXING`).
 

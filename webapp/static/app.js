@@ -28,11 +28,11 @@ const state = {
     elsGrade: 'coarse',         // 'coarse' | 'fine'
     elsPitch: null,             // mm (always stored as mm internally)
     elsSelectedLabel: null,     // label of selected thread button (for unique highlight)
-    elsDir: 'rh',               // 'rh' | 'lh'
-    elsRetract: 'rapid',        // 'rapid' | 'spring'
+    elsDir: 'rh',               // the firmware only cuts right-hand threads
+    elsReportedPitch: 0,        // pitch the machine reports, 0 if none set
     elsEngaged: false,
     elsPass: 0,
-    elsState: 'DISENGAGED',     // 'DISENGAGED' | 'ENGAGED' | 'HOLDING' | 'ALARM'
+    elsState: 'DISENGAGED',     // 'DISENGAGED' | 'ARMED' | 'ENGAGED' | 'HOLDING' | 'ALARM'
     // ELS depth scheduling
     elsThreadForm: 'external',    // 'external' | 'internal'
     elsDepthMm: null,             // total thread depth (auto-calculated, overridable)
@@ -250,20 +250,22 @@ function handleStatus(msg) {
     state.zMach = msg.z_mach ?? null;
     state.elsFault = msg.els_fault || 'none';
 
-    // ELS fields (present when state === 'threading')
+    // The machine's own pitch, so that the display always shows what ENGAGE will cut
+    const pitchChanged = msg.pitch !== undefined && msg.pitch !== state.elsReportedPitch;
     if (msg.pitch !== undefined) {
-        state.elsPitch = msg.pitch;
-        state.elsDir = msg.dir || 'rh';
-        state.elsPass = msg.pass || 0;
-        state.elsRetract = msg.retract || 'rapid';
+        state.elsReportedPitch = msg.pitch;
+        state.elsPitch = msg.pitch > 0 ? msg.pitch : null;
     }
     if (msg.target_depth !== undefined) {
         state.elsCurrentTargetDepth = msg.target_depth;
     }
-    state.elsCurrentPass = msg.pass || 0;
+    state.elsPass = state.elsCurrentPass = msg.pass || 0;
 
     // Derive ELS state from machine state
-    if (state.machineState === 'threading') {
+    if (msg.els_state === 'threading_armed') {
+        state.elsEngaged = true;          // starts at the next spindle index
+        state.elsState = 'ARMED';
+    } else if (state.machineState === 'threading') {
         state.elsEngaged = true;
         state.elsState = 'ENGAGED';
     } else if (state.machineState === 'feed_hold') {
@@ -291,6 +293,7 @@ function handleStatus(msg) {
 
     updateDRO();
     updateELSDisplay();
+    if (pitchChanged) renderElsTab();
 }
 
 function setActiveAxis(axis) {
@@ -323,7 +326,29 @@ function resetAlarm() {
     sendCommand({ cmd: 'reset_fault' });
 }
 
+let noticeTimer = null;
+
+function showNotice(text) {
+    const el = document.getElementById('notice');
+    el.textContent = text;
+    el.classList.remove('hidden');
+    clearTimeout(noticeTimer);
+    noticeTimer = setTimeout(() => el.classList.add('hidden'), 6000);
+}
+
 function handleAck(msg) {
+    if (msg.ok === false) {
+        const what = String(msg.ack).replace(/_/g, ' ').toUpperCase();
+        const why = String(msg.err || 'refused').replace(/_/g, ' ');
+        showNotice(`${what} refused: ${why}`);
+        if (msg.ack === 'set_pitch') {     // back to the pitch the machine has
+            state.elsPitch = state.elsReportedPitch > 0 ? state.elsReportedPitch : null;
+            state.elsSelectedLabel = null;
+            recalcDepthSchedule();
+            renderElsTab();
+        }
+        return;
+    }
     if (msg.ack === 'config_list' && msg.ok && msg.params) {
         state.configValues = msg.params;
         state.configDirty.clear();
@@ -981,30 +1006,15 @@ function setCustomPitch() {
     renderElsTab();
 }
 
-function setElsDir(dir) {
-    state.elsDir = dir;
-    if (state.elsPitch !== null) {
-        sendCommand({ cmd: 'set_pitch', pitch: state.elsPitch, dir: dir });
-    }
-    renderElsTab();
-}
-
-function setElsRetract(mode) {
-    state.elsRetract = mode;
-    sendCommand({ cmd: 'set_retract', mode: mode });
-    renderElsTab();
-}
-
 function elsEngage() {
     if (state.elsPitch === null || state.elsPitch <= 0) return;
     if (state.elsPassSchedule.length === 0) recalcDepthSchedule();
-    sendCommand({
-        cmd: 'engage',
-        schedule: state.elsPassSchedule,
-        depth: state.elsDepthMm,
-        compound_angle: state.elsCompoundAngle,
-        thread_form: state.elsThreadForm,
-    });
+    const cmd = { cmd: 'engage', dir: state.elsDir };
+    if (state.simMode) {       // only the simulator steps through the passes by itself
+        cmd.schedule = state.elsPassSchedule;
+        cmd.depth = state.elsDepthMm;
+    }
+    sendCommand(cmd);
 }
 
 function elsDisengage() {
@@ -1058,27 +1068,7 @@ function renderElsTab() {
         b.classList.toggle('active', b.dataset.dir === state.elsDir);
     });
 
-    // Update retract buttons
-    document.querySelectorAll('.els-retract-btn').forEach(b => {
-        b.classList.toggle('active', b.dataset.mode === state.elsRetract);
-    });
-
-    // Update engage/disengage button
-    const engageBtn = document.getElementById('els-engage-btn');
-    if (engageBtn) {
-        if (state.elsEngaged) {
-            engageBtn.textContent = 'DISENGAGE';
-            engageBtn.className = 'btn els-engage-btn engaged';
-            engageBtn.onclick = elsDisengage;
-            engageBtn.disabled = false;
-        } else {
-            engageBtn.textContent = 'ENGAGE';
-            engageBtn.className = 'btn els-engage-btn';
-            engageBtn.onclick = elsEngage;
-            engageBtn.disabled = state.elsPitch === null;
-        }
-    }
-
+    updateEngageButton();
     renderDepthSchedule();
 }
 
@@ -1128,20 +1118,22 @@ function updateELSDisplay() {
     const holdBtn = document.getElementById('els-hold-btn');
     if (holdBtn) holdBtn.textContent = state.elsState === 'HOLDING' ? 'RESUME' : 'FEED HOLD';
 
-    // Update engage/disengage button to reflect current state
-    const engageBtn = document.getElementById('els-engage-btn');
-    if (engageBtn) {
-        if (state.elsEngaged) {
-            engageBtn.textContent = 'DISENGAGE';
-            engageBtn.className = 'btn els-engage-btn engaged';
-            engageBtn.onclick = elsDisengage;
-            engageBtn.disabled = false;
-        } else {
-            engageBtn.textContent = 'ENGAGE';
-            engageBtn.className = 'btn els-engage-btn';
-            engageBtn.onclick = elsEngage;
-            engageBtn.disabled = state.elsPitch === null;
-        }
+    updateEngageButton();
+}
+
+function updateEngageButton() {
+    const btn = document.getElementById('els-engage-btn');
+    if (!btn) return;
+    if (state.elsEngaged) {
+        btn.textContent = state.elsState === 'ARMED' ? 'CANCEL' : 'DISENGAGE';
+        btn.className = 'btn els-engage-btn engaged';
+        btn.onclick = elsDisengage;
+        btn.disabled = false;
+    } else {
+        btn.textContent = 'ENGAGE';
+        btn.className = 'btn els-engage-btn';
+        btn.onclick = elsEngage;
+        btn.disabled = state.elsPitch === null || state.elsState === 'ALARM';
     }
 }
 

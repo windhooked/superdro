@@ -1,6 +1,7 @@
 package ws
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"net/http"
@@ -67,12 +68,16 @@ func (h *Hub) Broadcast(msg json.RawMessage) {
 
 // Run starts the hub event loop. Call in a goroutine.
 func (h *Hub) Run(ctx context.Context) {
+	var connection []byte // latest connection message, for pages opened later
 	for {
 		select {
 		case c := <-h.register:
 			h.mu.Lock()
 			h.clients[c] = true
 			h.mu.Unlock()
+			if connection != nil {
+				c.send <- connection // new client: its buffer is empty
+			}
 			h.logger.Info("Client connected", zap.Int("total", len(h.clients)))
 
 		case c := <-h.unregister:
@@ -85,6 +90,9 @@ func (h *Hub) Run(ctx context.Context) {
 			h.logger.Info("Client disconnected", zap.Int("total", len(h.clients)))
 
 		case msg := <-h.broadcast:
+			if bytes.HasPrefix(msg, []byte(`{"meta":`)) {
+				connection = []byte(msg)
+			}
 			h.mu.RLock()
 			for c := range h.clients {
 				select {

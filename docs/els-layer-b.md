@@ -758,11 +758,13 @@ New JSON fields in status tx (`status_snapshot_t` equivalent):
 
 `pos.x` / `pos.z` are measured by the glass scales. `z_pos_steps` / `x_pos_steps` are the steps commanded by the ELS; they do not move the DRO.
 
-New JSON commands in rx parser:
+New JSON commands in rx parser. `dir` is optional and must be `"rh"`: left-hand threads are not supported yet and are refused.
 
 | Command key | Payload fields | Maps to |
 |---|---|---|
-| `"arm"` | `pitch`, `starts`, `start_index` | `els_arm_threading` |
+| `"set_pitch"` | `pitch`, `dir` | `els_set_pitch` |
+| `"engage"` | `dir` | `els_engage` with the pitch last set |
+| `"arm"` | `pitch`, `dir`, `starts`, `start_index` | `els_arm_threading` |
 | `"feed"` | `rate_um_rev`, `axes` | `els_start_feed` |
 | `"taper"` | `z_num`, `z_den`, `x_num`, `x_den` | `els_start_taper` |
 | `"jog"` | `axis`, `dir`, `ms` (default 250, max 5000) | `els_jog_start` |

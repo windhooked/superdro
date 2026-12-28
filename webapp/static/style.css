@@ -441,6 +441,21 @@ body {
     text-shadow: 0 0 8px rgba(232, 17, 35, 0.4);
 }
 
+#notice {
+    position: fixed;
+    bottom: 64px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 20;
+    background: #2D2310;
+    color: #FFAA00;
+    border: 1px solid #FFAA00;
+    border-radius: 4px;
+    padding: 10px 20px;
+    font-size: 16px;
+    font-weight: 600;
+}
+
 #alarm-banner .btn {
     margin-left: 16px;
 }
@@ -985,6 +1000,15 @@ body {
     border-color: var(--card-border);
 }
 
+.els-state-armed {
+    color: #FFAA00;
+    border-color: #FFAA00;
+}
+
+.els-state-armed::after {
+    content: " \2014  waiting for index";
+}
+
 .els-state-engaged {
     color: #00CC66;
     border-color: #00CC66;
@@ -1065,6 +1089,8 @@ body {
     background: #802A00;
 }
 
+.els-dir-btn:disabled,
+.els-retract-btn:disabled,
 .els-engage-btn:disabled {
     opacity: 0.4;
     cursor: not-allowed;

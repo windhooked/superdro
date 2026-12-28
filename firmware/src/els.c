@@ -114,7 +114,8 @@ bool els_arm_threading(int64_t ratio_num, int64_t ratio_den,
                               | (uint32_t)(start_index & 0xFFu);
     els_fsm_event(CMD_SET_STARTS, starts_payload);
     els_fsm_event(CMD_ARM_THREADING, slot);
-    return els_fsm_get_state() != ELS_STATE_FAULT;
+    els_state_t st = els_fsm_get_state();
+    return st == ELS_STATE_THREADING_ARMED || st == ELS_STATE_THREADING_ENGAGED;
 }
 
 bool els_start_feed(uint32_t feed_um_per_rev, uint8_t axes) {
