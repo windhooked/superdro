@@ -85,6 +85,15 @@ static bool json_get_axis(const char *json, stepper_axis_t *out) {
     return true;
 }
 
+// Threads and feeds only start at rest. Tells the UI why if not.
+static bool at_rest(const char *cmd) {
+    els_state_t st = els_get_state();
+    if (st == ELS_STATE_IDLE) return true;
+    protocol_send_ack(cmd, false, st == ELS_STATE_FAULT ? "reset the alarm first"
+                                                        : "stop the present motion first");
+    return false;
+}
+
 // Whether a thread can be set up now. Tells the UI why if not. *left_hand is set from
 // "dir" ("rh" or "lh") if there is one.
 static bool ready_for_thread(const char *cmd, const char *json, bool *left_hand) {
@@ -96,11 +105,7 @@ static bool ready_for_thread(const char *cmd, const char *json, bool *left_hand)
             return false;
         }
     }
-    els_state_t st = els_get_state();
-    if (st == ELS_STATE_IDLE) return true;
-    protocol_send_ack(cmd, false, st == ELS_STATE_FAULT ? "reset the alarm first"
-                                                        : "stop the present motion first");
-    return false;
+    return at_rest(cmd);
 }
 
 // ---- ELS state/fault → string ----
@@ -392,18 +397,21 @@ static void handle_command(const char *json) {
         els_resume();
         protocol_send_ack("resume", true, NULL);
 
-    // feed: {"cmd":"feed","um_rev":100,"axes":1}  axes bitmask: 1=Z, 2=X, 3=both
+    // feed: {"cmd":"feed","um_rev":100,"axes":1,"dir":-1}  axes bitmask: 1=Z, 2=X, 3=both
+    // dir: -1 (default) toward the chuck and the centre, 1 away from them
     } else if (strcmp(cmd, "feed") == 0) {
-        int32_t um_rev = 0, axes = 1;
-        if (!json_get_int(json, "um_rev", &um_rev) || um_rev <= 0) {
-            protocol_send_ack("feed", false, "missing or invalid um_rev");
-            return;
-        }
+        int32_t um_rev = 0, axes = 1, dir = -1;
         json_get_int(json, "axes", &axes);
-        if (els_start_feed((uint32_t)um_rev, (uint8_t)axes)) {
-            protocol_send_ack("feed", true, NULL);
-        } else {
-            protocol_send_ack("feed", false, "feed failed");
+        json_get_int(json, "dir", &dir);
+        if (!json_get_int(json, "um_rev", &um_rev) || um_rev <= 0 || um_rev > 0xFFFF) {
+            protocol_send_ack("feed", false, "missing or invalid um_rev");
+        } else if (axes < 1 || axes > 3) {
+            protocol_send_ack("feed", false, "axes must be 1, 2 or 3");
+        } else if (dir != 1 && dir != -1) {
+            protocol_send_ack("feed", false, "dir must be 1 or -1");
+        } else if (at_rest("feed")) {
+            bool ok = els_start_feed((uint32_t)um_rev, (uint8_t)axes, (int8_t)dir);
+            protocol_send_ack("feed", ok, "feed failed");
         }
 
     // jog: {"cmd":"jog","axis":0,"dir":1,"ms":250}  axis: 0=Z, 1=X, 2=C

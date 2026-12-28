@@ -331,7 +331,8 @@ static void __not_in_flash_func(process_command)(uint32_t word) {
     case CMD_START_FEED: {
         if (s_state != ELS_STATE_IDLE) break;
         s_feed_um_rev = (payload >> 8) & 0xFFFF;
-        s_feed_axes   = payload & 0xFF;
+        s_feed_axes   = payload & 0x03;
+        bool reverse  = (payload & FEED_POSITIVE) == 0;
 
         if (s_feed_axes & 0x01) {
             int64_t num = (int64_t)s_feed_um_rev * cfg->z_steps_per_mm;
@@ -339,6 +340,7 @@ static void __not_in_flash_func(process_command)(uint32_t word) {
             if (!slave_axis(AXIS_Z, num, den)) {
                 enter_fault(ELS_FAULT_BAD_RATIO); break;
             }
+            s_slave[AXIS_Z].reverse = reverse;
         }
         if (s_feed_axes & 0x02) {
             int64_t num = (int64_t)s_feed_um_rev * cfg->x_steps_per_mm;
@@ -346,6 +348,7 @@ static void __not_in_flash_func(process_command)(uint32_t word) {
             if (!slave_axis(AXIS_X, num, den)) {
                 enter_fault(ELS_FAULT_BAD_RATIO); break;
             }
+            s_slave[AXIS_X].reverse = reverse;
         }
         s_state = ELS_STATE_FEED_ENGAGED;
         break;

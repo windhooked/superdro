@@ -130,8 +130,10 @@ bool els_arm_threading(int64_t ratio_num, int64_t ratio_den,
     return st == ELS_STATE_THREADING_ARMED || st == ELS_STATE_THREADING_ENGAGED;
 }
 
-bool els_start_feed(uint32_t feed_um_per_rev, uint8_t axes) {
-    uint32_t payload = ((feed_um_per_rev & 0xFFFF) << 8) | (axes & 0xFF);
+bool els_start_feed(uint32_t feed_um_per_rev, uint8_t axes, int8_t direction) {
+    if (axes < 1 || axes > 3 || direction == 0) return false;
+    uint32_t payload = ((feed_um_per_rev & 0xFFFF) << 8) | axes
+                     | (direction > 0 ? FEED_POSITIVE : 0u);
     els_fsm_event(CMD_START_FEED, payload);
     return els_fsm_get_state() != ELS_STATE_FAULT;
 }

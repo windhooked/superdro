@@ -32,12 +32,13 @@ typedef enum {
 } els_fault_code_t;
 
 #define ARM_LEFT_HAND 0x100u
+#define FEED_POSITIVE 0x80u     // away from the chuck and the centre
 
 // Inter-core command opcodes (packed into uint32: bits[31:24]=opcode, bits[23:0]=payload)
 typedef enum {
     CMD_NOP           = 0x00,
     CMD_ARM_THREADING = 0x01, // payload: thread_table index[7:0] | ARM_LEFT_HAND
-    CMD_START_FEED    = 0x02, // payload: feed_um_rev[23:8] | axes[7:0]
+    CMD_START_FEED    = 0x02, // payload: feed_um_rev[23:8] | FEED_POSITIVE | axes[1:0]
     CMD_START_TAPER   = 0x03, // payload: (ratios pre-set via CMD_SET_RATIO)
     CMD_JOG_START     = 0x04, // payload: duration_ms[23:8] | axis[7:4] | forward[0]
     CMD_JOG_STOP      = 0x05,

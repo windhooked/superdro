@@ -342,7 +342,7 @@ TEST(test_feed_hold_and_disengage_stop_a_jog) {
 TEST(test_feed_hold_stops_feed_and_resumes) {
     setup();
     rpm = 300;
-    assert(els_start_feed(100, 1));
+    assert(els_start_feed(100, 1, 1));
     run_ms(1000);
     int32_t p = sim[AXIS_Z].pos;
     assert(p > 50);
@@ -538,18 +538,20 @@ TEST(test_losing_step_after_lock_faults) {
 }
 
 TEST(test_feed_follows_reversal) {
-    setup();
-    rpm = 600;
-    assert(els_start_feed(1000, 1));
-    int32_t start = spindle_cnt;
-    run_ms(500);
-    for (int i = 0; i < 1200; i++) { rpm = 600 - i; for (int k = 0; k < 40; k++) tick(); }
-    run_ms(500);
-    rpm = 0;
-    run_ms(100);
-    assert(els_get_state() == ELS_STATE_FEED_ENGAGED);
-    double want = (spindle_cnt - start) * 1000.0 / 6.0 / CPR;
-    assert(fabs(sim[AXIS_Z].pos - want) <= 1.5);
+    for (int dir = -1; dir <= 1; dir += 2) {
+        setup();
+        rpm = 600;
+        assert(els_start_feed(1000, 1, (int8_t)dir));
+        int32_t start = spindle_cnt;
+        run_ms(500);
+        for (int i = 0; i < 1200; i++) { rpm = 600 - i; for (int k = 0; k < 40; k++) tick(); }
+        run_ms(500);
+        rpm = 0;
+        run_ms(100);
+        assert(els_get_state() == ELS_STATE_FEED_ENGAGED);
+        double want = (spindle_cnt - start) * 1000.0 / 6.0 / CPR;
+        assert(fabs(sim[AXIS_Z].pos * dir - want) <= 1.5);
+    }
 }
 
 // Carriage travel per spindle turn must be the pitch, whatever the drive
@@ -624,14 +626,37 @@ TEST(test_sudden_reversal_never_misdirects_a_step) {
     for (int trial = 0; trial < 40; trial++) {
         setup();
         rpm = 900;
-        assert(els_start_feed(1000, 1));
+        assert(els_start_feed(1000, 1, trial & 1 ? 1 : -1));
         int32_t start = spindle_cnt;
         run_ms(3 + trial * 1.37);          // also while catching up, with steps queued
         rpm = -900;
         run_ms(400);
         assert(els_get_state() == ELS_STATE_FEED_ENGAGED);
         double want = (spindle_cnt - start) * 1000.0 / 6.0 / CPR;
-        assert(fabs(sim[AXIS_Z].pos - want) < 5.0);
+        assert(fabs(sim[AXIS_Z].pos * (trial & 1 ? 1 : -1) - want) < 5.0);
+    }
+}
+
+TEST(test_feed_command) {
+    static const struct { const char *line; int z, x; } k[] = {
+        {"{\"cmd\":\"feed\",\"um_rev\":200}\n",                          -1,  0},
+        {"{\"cmd\":\"feed\",\"um_rev\":200,\"dir\":1}\n",                1,  0},
+        {"{\"cmd\":\"feed\",\"um_rev\":200,\"axes\":2}\n",               0, -1},
+        {"{\"cmd\":\"feed\",\"um_rev\":200,\"axes\":3,\"dir\":1}\n",     1,  1},
+        {"{\"cmd\":\"feed\",\"um_rev\":200,\"axes\":3,\"dir\":-1}\n",   -1, -1},
+        {"{\"cmd\":\"feed\",\"um_rev\":200,\"dir\":0}\n",                0,  0},
+        {"{\"cmd\":\"feed\",\"um_rev\":200,\"axes\":4}\n",               0,  0},
+        {"{\"cmd\":\"feed\",\"um_rev\":70000}\n",                         0,  0},
+    };
+    for (unsigned i = 0; i < sizeof(k) / sizeof(k[0]); i++) {
+        setup();
+        rpm = 300;
+        send(k[i].line);
+        assert((els_get_state() == ELS_STATE_FEED_ENGAGED) == (k[i].z || k[i].x));
+        if (k[i].z || k[i].x) send(k[1].line);   // refused: already feeding
+        run_ms(2000);                      // 10 turns, 2 mm
+        assert(fabs(slide_mm(AXIS_Z) - 2.0 * k[i].z) < 0.03);
+        assert(fabs(slide_mm(AXIS_X) - 2.0 * k[i].x) < 0.03);
     }
 }
 
@@ -800,7 +825,7 @@ TEST(test_limits_follow_moves_by_hand) {
 TEST(test_feed_faults_before_crossing) {
     setup_limits();
     rpm = 600;
-    assert(els_start_feed(500, 1));        // 5 mm/s
+    assert(els_start_feed(500, 1, 1));     // 5 mm/s
     run_ms(3900);
     assert(els_get_state() == ELS_STATE_FEED_ENGAGED);
     run_ms(400);
@@ -845,7 +870,7 @@ TEST(test_bad_scale_faults) {
         setup_limits();
         scale_gain[0] = gains[g];
         rpm = 600;
-        els_start_feed(500, 1);
+        els_start_feed(500, 1, 1);
         run_ms(1500);
         assert(els_fsm_get_fault() == ELS_FAULT_SCALE_MISMATCH);
     }
@@ -895,7 +920,7 @@ TEST(test_set_home_command) {
 TEST(test_buttons) {
     setup();
     rpm = 300;
-    els_start_feed(100, 1);
+    els_start_feed(100, 1, 1);
     run_ms(100);
     els_button_feed_hold();
     assert(els_get_state() == ELS_STATE_FEED_HOLD);
@@ -977,7 +1002,7 @@ TEST(test_core0_parks_for_flash_writes) {
         assert(spindle_cnt != reads);
         rpm = 0;
     }
-    assert(els_start_feed(100, 1));             // refused while engaged
+    assert(els_start_feed(100, 1, 1));          // refused while engaged
     assert(!els_fsm_park_core0());
     core0_quit = true;
     pthread_join(t, NULL);
@@ -1009,6 +1034,7 @@ int main(void) {
     RUN(test_spindle_speed_changes_while_threading);
     RUN(test_losing_step_after_lock_faults);
     RUN(test_feed_follows_reversal);
+    RUN(test_feed_command);
     RUN(test_pitch_is_right_with_any_belt);
     RUN(test_changed_drive_settings_count_at_once);
     RUN(test_engage_repeats_the_same_start);

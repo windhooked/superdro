@@ -109,7 +109,8 @@ See `docs/els-bring-up.md` for the full step-by-step procedure. This section is 
       helices offset by exactly 180° (verify with thread gauge or LA)
 
 ### Step 6 — Power feed
-- [ ] `CMD_START_FEED` on Z axis: carriage moves at correct mm/rev
+- [ ] `CMD_START_FEED` on Z axis: carriage moves at correct mm/rev, toward the chuck by default and away from it with `dir` 1
+- [ ] The same on X: toward the centre by default (X decreases), away from it with `dir` 1
 - [ ] Reversal (spindle direction change) reverses carriage
 
 ### Step 7 — Jog

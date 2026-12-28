@@ -448,7 +448,7 @@ typedef enum {
 typedef enum {
     CMD_NOP               = 0x00,
     CMD_ARM_THREADING     = 0x01,  // payload: index into thread table (uint8)
-    CMD_START_FEED        = 0x02,  // payload: feed rate (uint16 in µm/rev)
+    CMD_START_FEED        = 0x02,  // payload: feed_um_rev[23:8] | FEED_POSITIVE | axes[1:0]
     CMD_START_TAPER       = 0x03,  // payload: (none; ratios set separately)
     CMD_JOG_START         = 0x04,  // payload: duration_ms[23:8] | axis[7:4] | forward[0]
     CMD_JOG_STOP          = 0x05,
@@ -548,7 +548,8 @@ bool els_arm_threading(int64_t ratio_num, int64_t ratio_den,
 
 // Configure feed mode. feed_um_per_rev: µm per spindle revolution; axes: bitmask
 // of AXIS_Z (bit 0) and/or AXIS_X (bit 1). Returns false if invalid.
-bool els_start_feed(uint32_t feed_um_per_rev, uint8_t axes);
+// direction: -1 toward the chuck and the centre, +1 away from them.
+bool els_start_feed(uint32_t feed_um_per_rev, uint8_t axes, int8_t direction);
 
 // Configure taper mode (both Z and X ratios must be set).
 bool els_start_taper(int64_t z_ratio_num, int64_t z_ratio_den,
@@ -765,7 +766,7 @@ New JSON commands in rx parser. `dir` is `"rh"` or `"lh"`. With the spindle turn
 | `"set_pitch"` | `pitch`, `dir` | `els_set_pitch` |
 | `"engage"` | `dir` | `els_engage` with the pitch last set |
 | `"arm"` | `pitch`, `dir`, `starts`, `start_index` | `els_arm_threading` |
-| `"feed"` | `rate_um_rev`, `axes` | `els_start_feed` |
+| `"feed"` | `um_rev`, `axes` (1 = Z, 2 = X, 3 = both; default 1), `dir` (-1 = toward the chuck and the centre, 1 = away; default -1) | `els_start_feed` |
 | `"taper"` | `z_num`, `z_den`, `x_num`, `x_den` | `els_start_taper` |
 | `"jog"` | `axis`, `dir`, `ms` (default 250, max 5000) | `els_jog_start` |
 | `"jog_stop"` | `axis` | `els_jog_stop` |

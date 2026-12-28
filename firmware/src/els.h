@@ -37,7 +37,9 @@ bool els_arm_pitch(float pitch_mm, uint8_t starts, uint8_t start_index);
 void els_set_starts(uint8_t starts, uint8_t start_index);
 bool els_arm_threading(int64_t ratio_num, int64_t ratio_den,
                        uint8_t starts, uint8_t start_index);
-bool els_start_feed(uint32_t feed_um_per_rev, uint8_t axes);
+// direction, with the spindle turning forward: -1 toward the chuck (Z) and the centre (X),
+// +1 away from them.
+bool els_start_feed(uint32_t feed_um_per_rev, uint8_t axes, int8_t direction);
 
 // Jog for up to duration_ms (max ELS_JOG_MAX_MS), then ramp down. Call again with
 // the same axis and direction to keep going, so a lost UI cannot leave an axis

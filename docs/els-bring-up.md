@@ -190,7 +190,7 @@ and 800 RPM, and check the run-in with a scribe pass before cutting.
 **Setup:** X stepper wired to GP11 (step), GP12 (dir), GP13 (enable). External stepper driver powered.
 
 **Procedure:**
-1. Jog X axis: `{"cmd":"jog", "axis":1, "dir":1}`.
+1. Jog X axis: `{"cmd":"jog", "axis":1, "dir":1}`. The slide must move **away from** the centre and the X reading must increase; if not, correct it as for Z in Step 4. Power feed relies on this.
 2. Engage taper mode with Z:X ratio of 10:1 (0.1 mm taper per mm of Z travel).
 3. Cut a short taper pass; measure with digital calipers.
 
@@ -229,7 +229,7 @@ and 800 RPM, and check the run-in with a scribe pass before cutting.
 **Pass criteria:** No fault and no Z movement. The thread carries on when the spindle turns forward.
 
 **Procedure B (feed mode tracks reversal):**
-1. Engage feed mode on Z axis; spin forward 5 revolutions, then reverse 5.
+1. Engage feed mode on Z axis: `{"cmd":"feed", "um_rev":100, "axes":1}`. Spin forward 5 revolutions: Z moves 0.5 mm toward the chuck. Then reverse 5.
 2. Measure net Z travel.
 
 **Pass criteria:** Net Z travel ≈ 0 mm (spindle walked back, axis tracked it). `z_pos_steps` ≈ 0 at end. No FAULT.
