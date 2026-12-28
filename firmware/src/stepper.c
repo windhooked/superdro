@@ -7,7 +7,6 @@
 #include "stepper.pio.h"
 
 #define STEPPER_PIO         pio1
-#define STEPPER_FIFO_DEPTH  4
 #define SYS_HZ              125000000u
 
 // C-axis VFD pulse width: 5 µs (opto input minimum, layer A §5)

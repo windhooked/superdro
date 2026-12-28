@@ -17,6 +17,7 @@ add_executable(superdro
     src/els_engine.c
     src/els_ramp.c
     src/jog_ramp.c
+    src/follow.c
     src/travel.c
     src/els_fsm.c
     src/els.c
@@ -32,6 +33,10 @@ pico_generate_pio_header(superdro ${CMAKE_CURRENT_LIST_DIR}/pio/stepper.pio)
 # Pico W compile definitions (PICO_BOARD is set by cmake -DPICO_BOARD=pico_w)
 target_compile_definitions(superdro PRIVATE
     CYW43_HOST_NAME="SuperDRO"
+    # Arithmetic helpers used by the Core 0 loop: run from RAM like the loop itself
+    PICO_FLOAT_IN_RAM=1
+    PICO_INT64_OPS_IN_RAM=1
+    PICO_DIVIDER_IN_RAM=1
 )
 
 target_include_directories(superdro PRIVATE

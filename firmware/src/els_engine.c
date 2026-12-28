@@ -5,8 +5,6 @@
 #include <stdbool.h>
 #include <limits.h>
 
-#define SYS_HZ 125000000u
-
 int64_t els_gcd(int64_t a, int64_t b) {
     if (a < 0) a = -a;
     if (b < 0) b = -b;
@@ -34,7 +32,8 @@ bool els_engine_axis_init(els_axis_state_t *ax, stepper_axis_t axis,
     ax->accumulator = 0;
     ax->position = 0;
     ax->backlog = 0;
-    ax->predicted_delay = UINT32_MAX;
+    ax->backlog_allowance = 0;
+    ax->steps_per_count = (float)ax->ratio_num / (float)ax->ratio_den;
     return true;
 }
 
@@ -42,12 +41,10 @@ void __not_in_flash_func(els_engine_axis_reset)(els_axis_state_t *ax) {
     ax->accumulator = 0;
     ax->position    = 0;
     ax->backlog     = 0;
-    ax->predicted_delay = UINT32_MAX;
 }
 
 bool __not_in_flash_func(els_engine_axis_advance)(els_axis_state_t *ax,
-                                                   int32_t spindle_delta,
-                                                   uint32_t rate_eps) {
+                                                   int32_t spindle_delta) {
     if (spindle_delta == 0) return true;
 
     ax->accumulator += (int64_t)spindle_delta * ax->ratio_num;
@@ -63,19 +60,11 @@ bool __not_in_flash_func(els_engine_axis_advance)(els_axis_state_t *ax,
         ax->backlog--;
     }
 
-    // Update predicted delay on any backlog change
-    if (ax->backlog != 0 && rate_eps > 0) {
-        // step_delay = SYS_HZ × ratio_den / (rate_eps × ratio_num)
-        uint64_t num = (uint64_t)SYS_HZ * (uint64_t)ax->ratio_den;
-        uint64_t den = (uint64_t)rate_eps * (uint64_t)ax->ratio_num;
-        ax->predicted_delay = (den > 0) ? (uint32_t)(num / den) : UINT32_MAX;
-    }
-
     return !els_engine_axis_backlog_fault(ax);
 }
 
 int32_t __not_in_flash_func(els_engine_axis_flush)(els_axis_state_t *ax,
-                                                    uint32_t effective_delay,
+                                                    uint32_t period,
                                                     int32_t max_steps) {
     int32_t pushed = 0;
 
@@ -89,10 +78,11 @@ int32_t __not_in_flash_func(els_engine_axis_flush)(els_axis_state_t *ax,
             return -1;  // FAULT: would cross limit
         }
 
-        if (!stepper_push(ax->axis, effective_delay)) {
+        // Direction first: an idle step generator starts the pulse at once
+        stepper_set_dir(ax->axis, forward);
+        if (!stepper_push_period(ax->axis, period)) {
             break;  // FIFO full; caller retries next iteration
         }
-        stepper_set_dir(ax->axis, forward);
 
         ax->position = next;
         ax->backlog += forward ? -1 : +1;
@@ -105,5 +95,5 @@ int32_t __not_in_flash_func(els_engine_axis_flush)(els_axis_state_t *ax,
 bool __not_in_flash_func(els_engine_axis_backlog_fault)(const els_axis_state_t *ax) {
     int32_t b = ax->backlog;
     if (b < 0) b = -b;
-    return b > ax->backlog_threshold;
+    return b > ax->backlog_threshold + ax->backlog_allowance;
 }

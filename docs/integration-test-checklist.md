@@ -81,6 +81,8 @@ See `docs/els-bring-up.md` for the full step-by-step procedure. This section is 
 - [ ] First index pulse → state transitions to THREADING_ENGAGED
 - [ ] Step pulses visible on LA at correct rate relative to spindle
 - [ ] `els_disengage()` stops Z motion, state = IDLE
+- [ ] M10×1.5 at 200, 500 and 800 RPM: no fault, and scribe passes at all three speeds share one groove after the run-in
+- [ ] Direction is right from the first step after jogging the other way
 
 ### Step 3 — Soft limits
 - [ ] After power-up both UIs show NO LIMITS, and a jog runs at 5 mm/s at most

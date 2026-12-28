@@ -38,6 +38,9 @@ typedef struct {
     double   last_step, prev_step;
     double   max_rate;        // steps/s
     int      steps_while_disabled;
+    double   sum, sum_sq;     // step intervals, for statistics
+    int      n;
+    double   shortest;
 } sim_axis_t;
 
 static sim_axis_t sim[AXIS_COUNT];
@@ -72,6 +75,11 @@ static void sim_run(void) {
                 double rate = 1e6 / (t - x->last_step);
                 if (rate > x->max_rate) x->max_rate = rate;
             }
+            if (x->last_step > 0) {
+                double d = t - x->last_step;
+                x->sum += d; x->sum_sq += d * d; x->n++;
+                if (x->n == 1 || d < x->shortest) x->shortest = d;
+            }
             x->prev_step  = x->last_step;
             x->last_step  = t;
             x->busy_until = t + x->queue[0];
@@ -94,7 +102,19 @@ bool stepper_queue_empty(stepper_axis_t a)      { return sim[a].count == 0; }
 uint stepper_fifo_free(stepper_axis_t a)        { return (uint)(FIFO - sim[a].count); }
 void stepper_stop(stepper_axis_t a)             { sim[a].count = 0; }
 void stepper_enable(stepper_axis_t a, bool e)   { sim[a].enabled = e; }
-void stepper_set_dir(stepper_axis_t a, bool f)  { sim[a].dir = f; }
+void stepper_set_dir(stepper_axis_t a, bool f) {
+    if (f != sim[a].dir) {
+        assert(sim[a].count == 0);                                   // no queued steps
+        assert((double)_mock_time_us - sim[a].last_step >= 5.0 || sim[a].last_step == 0);
+    }
+    sim[a].dir = f;
+}
+static void stats_reset(stepper_axis_t a) { sim[a].sum = sim[a].sum_sq = 0; sim[a].n = 0; }
+static double stats_variation(stepper_axis_t a) {
+    double m = sim[a].sum / sim[a].n;
+    double var = sim[a].sum_sq / sim[a].n - m * m;
+    return var > 0 ? sqrt(var) / m : 0;
+}
 
 // ---- Simulated spindle ----
 
@@ -102,6 +122,7 @@ static double  rpm, spindle_pos;
 static int32_t spindle_cnt;
 static double  spindle_t;
 static bool    idx_armed, idx_latched;
+static double  rate_bias = 1.0, rate_noise;   // error in the measured speed
 
 int32_t spindle_update(void) {
     double now = (double)_mock_time_us;
@@ -113,7 +134,10 @@ int32_t spindle_update(void) {
     return spindle_cnt - before;
 }
 int32_t  spindle_read_count(void)               { return spindle_cnt; }
-uint32_t spindle_read_rate_eps(void)            { return (uint32_t)(rpm / 60.0 * CPR); }
+uint32_t spindle_read_rate_eps(void) {
+    double r = rate_noise * ((rand() % 2001) - 1000) / 1000.0;
+    return (uint32_t)(fabs(rpm) / 60.0 * CPR * rate_bias * (1.0 + r));
+}
 float    spindle_read_rpm(void)                 { return (float)rpm; }
 int8_t   spindle_direction(void)                { return rpm > 0 ? 1 : 0; }
 bool     spindle_index_latched(void)            { return idx_latched; }
@@ -162,6 +186,7 @@ static void setup_unhomed(void) {
     memset(sim, 0, sizeof(sim));
     hand_mm[0] = hand_mm[1] = 0.0;
     scale_gain[0] = scale_gain[1] = 1.0;
+    rate_bias = 1.0; rate_noise = 0; srand(1);
     rpm = 0; idx_armed = idx_latched = false; fifo_full = false;
     spindle_t = (double)_mock_time_us;
     _mock_core_num = 0;
@@ -404,6 +429,136 @@ TEST(test_resume_waits_for_a_stopped_spindle) {
     assert(els_get_state() == ELS_STATE_THREADING_ENGAGED && sim[AXIS_Z].pos > held);
 }
 
+// ---- Following the spindle ----
+
+static int32_t index_cnt;      // spindle count at the index where the thread began
+
+static void engage_thread(float pitch, double speed) {
+    rpm = speed;
+    assert(els_set_pitch(pitch));
+    assert(els_engage());
+    while (els_get_state() == ELS_STATE_THREADING_ARMED) tick();
+    index_cnt = spindle_cnt / CPR * CPR;
+}
+// Steps the axis is behind the thread, at 1000 steps per 6 mm
+static double thread_lag(float pitch) {
+    return (spindle_pos - index_cnt) * pitch * 1000.0 / 6.0 / CPR - sim[AXIS_Z].pos;
+}
+
+TEST(test_thread_locks_on_at_any_speed) {
+    static const float  pitch[] = {0.5f, 1.5f, 3.0f};
+    static const double speed[] = {30, 240, 500, 900};
+    static const double bias[]  = {1.0, 1.03, 0.97};
+    for (int p = 0; p < 3; p++) for (int s = 0; s < 4; s++) for (int b = 0; b < 3; b++) {
+        double v = pitch[p] * speed[s] / 60.0;             // mm/s
+        if (v > 42.0) continue;
+        setup();
+        rate_bias  = bias[b];
+        rate_noise = b ? 0.10 : 0.0;
+        engage_thread(pitch[p], speed[s]);
+        while (els_get_state() == ELS_STATE_THREADING_ENGAGED &&
+               slide_mm(AXIS_Z) < 4.0 * v * v / 100.0 + 0.5) tick();
+        stats_reset(AXIS_Z);
+        for (int i = 0; i < 50000; i++) {
+            tick();
+            assert(els_get_state() == ELS_STATE_THREADING_ENGAGED);
+            double lag = thread_lag(pitch[p]);
+            assert(lag > -1.0 && lag < 5.0);               // 0.03 mm
+        }
+        assert(sim[AXIS_Z].n < 10 || stats_variation(AXIS_Z) < 0.06);
+    }
+}
+
+TEST(test_run_in_keeps_to_the_acceleration) {
+    setup();
+    engage_thread(1.5f, 800);                              // 20 mm/s, 100 mm/s^2
+    float prev = 0, top = 0;
+    for (int i = 0; i < 60; i++) {
+        float v = speed_mm_s(AXIS_Z, 10);
+        assert(fabsf(v - prev) < 1.0f * 1.3f + 0.6f);      // 1 mm/s per 10 ms, +-1 step
+        if (v > top) top = v;
+        prev = v;
+    }
+    assert(top > 21.0f && top < 40.0f);                    // ran faster to catch up
+    assert(fabsf(prev - 20.0f) < 0.7f);
+}
+
+// Passes at different speeds must cut the same groove once in step
+TEST(test_passes_at_different_speeds_share_the_groove) {
+    static const double speed[] = {100, 300, 600, 900};
+    for (int s = 0; s < 4; s++) {
+        setup();
+        engage_thread(1.5f, speed[s]);
+        run_ms(1200);
+        double lag = thread_lag(1.5f);
+        assert(lag > -0.5 && lag < 2.0);                   // steps of 6 um
+    }
+}
+
+TEST(test_too_fast_is_refused_before_moving) {
+    setup();
+    engage_thread(3.0f, 1000);                             // 50 mm/s: no room to catch up
+    run_ms(10);
+    assert(els_get_state() == ELS_STATE_FAULT && els_fsm_get_fault() == ELS_FAULT_RATE_EXCEEDED);
+    assert(sim[AXIS_Z].pos == 0);
+}
+
+TEST(test_spindle_speed_changes_while_threading) {
+    setup();
+    engage_thread(1.5f, 300);
+    run_ms(500);
+    for (int i = 0; i < 400; i++) { rpm = 300 + i; run_ms(1); }      // up to 700 in 0.4 s
+    assert(els_get_state() == ELS_STATE_THREADING_ENGAGED);
+    for (int i = 0; i < 1800; i++) { rpm = 700 - i * 0.35; run_ms(1); }
+    assert(els_get_state() == ELS_STATE_THREADING_ENGAGED);
+    rpm = 0;
+    run_ms(200);
+    assert(fabs(thread_lag(1.5f)) <= 1.0);
+}
+
+TEST(test_losing_step_after_lock_faults) {
+    setup();
+    config_set("z_accel_mm_s2", "5");
+    engage_thread(1.5f, 60);
+    run_ms(2000);
+    assert(els_get_state() == ELS_STATE_THREADING_ENGAGED);
+    rpm = 400;                                             // far quicker than the axis can follow
+    run_ms(1000);
+    assert(els_fsm_get_fault() == ELS_FAULT_BACKLOG);
+}
+
+TEST(test_feed_follows_reversal) {
+    setup();
+    rpm = 600;
+    assert(els_start_feed(1000, 1));
+    int32_t start = spindle_cnt;
+    run_ms(500);
+    for (int i = 0; i < 1200; i++) { rpm = 600 - i; for (int k = 0; k < 40; k++) tick(); }
+    run_ms(500);
+    rpm = 0;
+    run_ms(100);
+    assert(els_get_state() == ELS_STATE_FEED_ENGAGED);
+    double want = (spindle_cnt - start) * 1000.0 / 6.0 / CPR;
+    assert(fabs(sim[AXIS_Z].pos - want) <= 1.5);
+}
+
+// Direction may only change with the queue empty and clear of a step pulse, which
+// stepper_set_dir() above checks
+TEST(test_sudden_reversal_never_misdirects_a_step) {
+    for (int trial = 0; trial < 40; trial++) {
+        setup();
+        rpm = 900;
+        assert(els_start_feed(1000, 1));
+        int32_t start = spindle_cnt;
+        run_ms(3 + trial * 1.37);          // also while catching up, with steps queued
+        rpm = -900;
+        run_ms(400);
+        assert(els_get_state() == ELS_STATE_FEED_ENGAGED);
+        double want = (spindle_cnt - start) * 1000.0 / 6.0 / CPR;
+        assert(fabs(sim[AXIS_Z].pos - want) < 5.0);
+    }
+}
+
 // ---- Travel limits ----
 
 TEST(test_jog_stops_inside_the_limits) {
@@ -643,6 +798,14 @@ int main(void) {
     RUN(test_feed_hold_stops_indexing);
     RUN(test_thread_resumes_in_same_groove);
     RUN(test_resume_waits_for_a_stopped_spindle);
+    RUN(test_thread_locks_on_at_any_speed);
+    RUN(test_run_in_keeps_to_the_acceleration);
+    RUN(test_passes_at_different_speeds_share_the_groove);
+    RUN(test_too_fast_is_refused_before_moving);
+    RUN(test_spindle_speed_changes_while_threading);
+    RUN(test_losing_step_after_lock_faults);
+    RUN(test_feed_follows_reversal);
+    RUN(test_sudden_reversal_never_misdirects_a_step);
     RUN(test_jog_stops_inside_the_limits);
     RUN(test_limits_follow_moves_by_hand);
     RUN(test_feed_faults_before_crossing);

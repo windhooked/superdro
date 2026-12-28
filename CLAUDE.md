@@ -49,7 +49,8 @@ superdro/
 
 - [x] `src/spindle.c/.h` — spindle encoder ring buffer, index latch, multi-start offset, rate estimation
 - [x] `src/els_engine.c/.h` — Bresenham ratio engine, soft limits, backlog tracking
-- [x] `src/els_ramp.c/.h` — trapezoidal accel/decel ramp, `els_ramp_floor()` for ramp-limited step delay
+- [x] `src/els_ramp.c/.h` — trapezoidal ramp for spindle indexing
+- [x] `src/follow.c/.h` — speed control for feed/threading: accelerate, catch up with the spindle, stay in step
 - [x] `src/jog_ramp.c/.h` — constant-acceleration profile for jogging (`z_max_speed_mm_s`, `z_accel_mm_s2`)
 - [x] `src/travel.c/.h` — travel limits measured by the glass scale from machine zero (`set_home`, needed after every power-up)
 - [x] `src/els_fsm.c/.h` — FSM: IDLE / THREADING_ARMED / ENGAGED / HOLD / FEED / FEED_HOLD / JOG / INDEXING / FAULT

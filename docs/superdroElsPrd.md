@@ -112,6 +112,8 @@ Trapezoidal velocity profile, applied as a floor on step interval (`effective_de
 - **Never caps the Bresenham accumulator** — the accumulator remains the sole source of truth for position (§2.4).
 - **Monitors backlog instead.** If the queued-but-not-emitted step count exceeds the configured per-axis `ramp_backlog_threshold`, transition to `FAULT` and disengage. The threshold is the guardrail against "ramp release emits a burst" and against "axis physically cannot keep up with spindle rate."
 
+**As built (feed and threading):** the axis starts from standstill at a spindle that is already turning, so a floor alone cannot bring it into step. `follow.c` accelerates the axis at `z_accel_mm_s2`, overtakes the spindle to make up the steps it owes, then holds its speed. While it catches up the backlog may grow to twice v²/2a; once in step the threshold applies as above. A speed above 95% of `z_max_speed_mm_s` leaves no room to catch up and raises `RATE_EXCEEDED`.
+
 ### 2.6 Mode FSM
 
 States: `IDLE`, `THREADING_ARMED`, `THREADING_ENGAGED`, `FEED_ENGAGED`, `JOG`, `TAPER_ENGAGED`, `INDEXING`, `FAULT`.

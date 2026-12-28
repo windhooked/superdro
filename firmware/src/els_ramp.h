@@ -37,12 +37,6 @@ void els_ramp_disengage(els_ramp_state_t *r);
 // Core 0. __not_in_flash_func.
 uint32_t els_ramp_step(els_ramp_state_t *r);
 
-// Floor for blending ramp with Bresenham:
-//   effective_delay = max(bresenham_delay, ramp->current_delay)
-// Returns 0 when ramp is CRUISE and bresenham_delay is faster (ramp transparent).
-// Core 0. __not_in_flash_func.
-uint32_t els_ramp_floor(const els_ramp_state_t *r, uint32_t bresenham_delay);
-
 // True if ramp has fully stopped (phase == RAMP_IDLE).
 // Core 0. __not_in_flash_func.
 bool els_ramp_idle(const els_ramp_state_t *r);

@@ -81,25 +81,6 @@ TEST(test_decel_increments_to_idle) {
     assert(els_ramp_idle(&r));
 }
 
-TEST(test_floor_returns_larger) {
-    els_ramp_state_t r;
-    els_ramp_init(&r, MIN_DELAY, MAX_DELAY, DELTA);
-    els_ramp_engage(&r);
-    // In ACCEL, current_delay starts at MAX_DELAY
-    uint32_t floor_val = els_ramp_floor(&r, MIN_DELAY); // Bresenham fast, ramp slow
-    assert(floor_val == r.current_delay);
-
-    while (r.phase != RAMP_CRUISE) els_ramp_step(&r);
-    // At cruise, current_delay == MIN_DELAY (625). Bresenham delay 500 is FASTER
-    // than ramp allows → floor returns the ramp limit (625), not 500.
-    floor_val = els_ramp_floor(&r, 500u);
-    assert(floor_val == r.current_delay);  // == 625 == MIN_DELAY
-
-    // Bresenham delay 1000 > cruise delay 625 → Bresenham is slower → use 1000.
-    floor_val = els_ramp_floor(&r, 1000u);
-    assert(floor_val == 1000u);
-}
-
 TEST(test_disengage_from_accel_reaches_idle) {
     els_ramp_state_t r;
     els_ramp_init(&r, MIN_DELAY, MAX_DELAY, DELTA);
@@ -122,7 +103,6 @@ int main(void) {
     RUN(test_accel_decrements_delay);
     RUN(test_cruise_returns_min_delay);
     RUN(test_decel_increments_to_idle);
-    RUN(test_floor_returns_larger);
     RUN(test_disengage_from_accel_reaches_idle);
     printf("All passed.\n");
     return 0;

@@ -15,7 +15,7 @@
 static int32_t stub_pos_track = 0;
 static bool    stub_dir_fwd   = true;
 
-bool stepper_push(stepper_axis_t axis, uint32_t d) {
+bool stepper_push_period(stepper_axis_t axis, uint32_t d) {
     (void)axis; (void)d;
     stub_pos_track += stub_dir_fwd ? 1 : -1;
     return true;
@@ -39,7 +39,7 @@ TEST(test_max_limit_stops_flush) {
 
     // Advance enough to queue 15 forward steps
     for (int i = 0; i < 15; i++)
-        els_engine_axis_advance(&ax, 1, 1000);
+        els_engine_axis_advance(&ax, 1);
 
     assert(ax.backlog == 15);
 
@@ -61,7 +61,7 @@ TEST(test_min_limit_stops_flush) {
 
     // Advance in reverse
     for (int i = 0; i < 15; i++)
-        els_engine_axis_advance(&ax, -1, 1000);
+        els_engine_axis_advance(&ax, -1);
 
     int32_t pushed = els_engine_axis_flush(&ax, 625, 15);
     assert(pushed == -1);
@@ -78,7 +78,7 @@ TEST(test_disabled_limits_never_fault) {
     els_engine_axis_reset(&ax);
 
     for (int i = 0; i < 500; i++)
-        els_engine_axis_advance(&ax, 1, 1000);
+        els_engine_axis_advance(&ax, 1);
 
     int32_t pushed = els_engine_axis_flush(&ax, 625, 500);
     assert(pushed == 500);
@@ -95,13 +95,13 @@ TEST(test_limit_boundary_exact) {
     els_engine_axis_reset(&ax);
 
     for (int i = 0; i < 5; i++)
-        els_engine_axis_advance(&ax, 1, 1000);
+        els_engine_axis_advance(&ax, 1);
     int32_t pushed = els_engine_axis_flush(&ax, 625, 5);
     assert(pushed == 5);
     assert(ax.position == 5);
 
     // One more step beyond limit
-    els_engine_axis_advance(&ax, 1, 1000);
+    els_engine_axis_advance(&ax, 1);
     int32_t r = els_engine_axis_flush(&ax, 625, 1);
     assert(r == -1);
 }

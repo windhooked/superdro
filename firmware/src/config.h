@@ -57,7 +57,8 @@ typedef struct {
     uint32_t z_backlog_threshold;       // default: 16
     uint32_t x_backlog_threshold;       // default: 16
 
-    // ELS — ramp parameters (PIO cycles at 125 MHz)
+    // ELS — indexing ramp (PIO cycles at 125 MHz). The z_/x_ramp fields are unused, but
+    // kept for the flash layout: Z and X use z_accel_mm_s2 and z_max_speed_mm_s.
     uint32_t z_ramp_min_delay;          // derived from z_max_step_rate at recalculate
     uint32_t z_ramp_max_delay;          // default: 125000 (~1 step/ms)
     uint32_t z_ramp_delta;              // default: 500 (delay change per step)

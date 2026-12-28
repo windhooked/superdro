@@ -269,9 +269,8 @@ static void handle_command(const char *json) {
             "x_travel_min_mm", "x_travel_max_mm",
             // ELS — backlog
             "z_backlog_threshold", "x_backlog_threshold",
-            // ELS — ramp
-            "z_ramp_min_delay", "z_ramp_max_delay", "z_ramp_delta",
-            "x_ramp_min_delay", "x_ramp_max_delay", "x_ramp_delta",
+            // Speed and acceleration (Z and X), indexing ramp
+            "z_max_speed_mm_s", "z_accel_mm_s2",
             "c_ramp_min_delay", "c_ramp_delta",
             // ELS — C-axis
             "c_steps_per_rev", "c_pulse_width_us",

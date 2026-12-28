@@ -5,6 +5,8 @@
 #include <stdbool.h>
 #include "els_engine.h"  // for stepper_axis_t
 
+#define STEPPER_FIFO_DEPTH  4
+
 // Initialize all three stepper axes (PIO1 SM0=Z, SM1=X, SM2=C).
 // Loads the stepper PIO program once; configures per-axis pulse widths.
 // Call before els_fsm_init. Not ISR-safe.

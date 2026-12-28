@@ -16,7 +16,7 @@ static int     stub_pushes[AXIS_COUNT];
 static bool    stub_dir[AXIS_COUNT];
 static bool    stub_full[AXIS_COUNT];
 
-bool stepper_push(stepper_axis_t axis, uint32_t delay) {
+bool stepper_push_period(stepper_axis_t axis, uint32_t delay) {
     (void)delay;
     if (stub_full[axis]) return false;
     stub_pos[axis] += stub_dir[axis] ? 1 : -1;
@@ -48,7 +48,7 @@ TEST(test_1to1_no_drift) {
     els_engine_axis_reset(&ax);
 
     for (int i = 0; i < 10000; i++) {
-        els_engine_axis_advance(&ax, 1, 1000);
+        els_engine_axis_advance(&ax, 1);
     }
     // Flush all
     while (ax.backlog > 0) {
@@ -66,7 +66,7 @@ TEST(test_half_ratio_exact) {
     els_engine_axis_reset(&ax);
 
     for (int i = 0; i < 1000; i++)
-        els_engine_axis_advance(&ax, 1, 1000);
+        els_engine_axis_advance(&ax, 1);
     while (ax.backlog > 0)
         els_engine_axis_flush(&ax, 625, 4);
 
@@ -84,7 +84,7 @@ TEST(test_non_unit_ratio_zero_error) {
 
     // Simulate exactly 3000 spindle edges
     for (int i = 0; i < 3000; i++)
-        els_engine_axis_advance(&ax, 1, 1000);
+        els_engine_axis_advance(&ax, 1);
     while (ax.backlog > 0)
         els_engine_axis_flush(&ax, 625, 4);
 
@@ -103,7 +103,7 @@ TEST(test_large_run_no_drift) {
     int64_t expected = 0;
     for (int batch = 0; batch < 10000; batch++) {
         for (int i = 0; i < 89; i++)
-            els_engine_axis_advance(&ax, 1, 1000);
+            els_engine_axis_advance(&ax, 1);
         expected += 127;
     }
     while (ax.backlog > 0)
@@ -123,7 +123,7 @@ TEST(test_backlog_fault) {
 
     bool faulted = false;
     for (int i = 0; i < 20; i++) {
-        if (!els_engine_axis_advance(&ax, 1, 1000)) {
+        if (!els_engine_axis_advance(&ax, 1)) {
             faulted = true; break;
         }
     }
@@ -146,9 +146,9 @@ TEST(test_reverse_tracking) {
     els_engine_axis_reset(&ax);
 
     for (int i = 0; i < 100; i++)
-        els_engine_axis_advance(&ax, 1, 1000);
+        els_engine_axis_advance(&ax, 1);
     for (int i = 0; i < 60; i++)
-        els_engine_axis_advance(&ax, -1, 1000);
+        els_engine_axis_advance(&ax, -1);
 
     while (ax.backlog != 0)
         els_engine_axis_flush(&ax, 625, 4);

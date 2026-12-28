@@ -1,6 +1,7 @@
 #include "els_fsm.h"
 #include "els_engine.h"
 #include "els_ramp.h"
+#include "follow.h"
 #include "jog_ramp.h"
 #include "spindle.h"
 #include "stepper.h"
@@ -19,9 +20,17 @@
 static els_state_t      s_state = ELS_STATE_IDLE;
 static els_fault_code_t s_fault = ELS_FAULT_NONE;
 
-// Per-axis engine + ramp
 static els_axis_state_t s_engine[AXIS_COUNT];
-static els_ramp_state_t s_ramp[AXIS_COUNT];
+static els_ramp_state_t s_c_ramp;               // indexing
+
+// Axes slaved to the spindle
+typedef struct {
+    follow_t speed;
+    int8_t   dir;         // direction output: +1, -1, or 0 while changing
+    uint32_t dir_us;      // when dir last changed
+} slave_t;
+static slave_t s_slave[2];                      // AXIS_Z, AXIS_X
+#define DIR_SETTLE_US  8u   // direction steady before and after a step pulse
 
 // Current spindle delta (updated each els_fsm_step call from spindle_update caller)
 static int32_t  s_spindle_delta  = 0;
@@ -86,14 +95,41 @@ static void __not_in_flash_func(enter_fault)(els_fault_code_t code) {
     stepper_enable(AXIS_X, false);
 }
 
+// The direction output may only change between steps, with some time on both sides.
+// Returns true once it is safe to queue a step in this direction.
+static bool __not_in_flash_func(dir_ready)(stepper_axis_t ax_id, bool forward) {
+    slave_t *sl  = &s_slave[ax_id];
+    int8_t want  = forward ? 1 : -1;
+    uint32_t now = time_us_32();
+
+    if (sl->dir == want) return now - sl->dir_us >= DIR_SETTLE_US;
+    if (!stepper_queue_empty(ax_id)) return false;
+    if (sl->dir != 0) {
+        sl->dir    = 0;          // the last pulse may still be going out
+        sl->dir_us = now;
+        follow_start(&sl->speed);
+    } else if (now - sl->dir_us >= DIR_SETTLE_US) {
+        stepper_set_dir(ax_id, forward);
+        sl->dir    = want;
+        sl->dir_us = now;
+    }
+    return false;
+}
+
 // Move a slaved axis along with the spindle. Returns the fault to raise, if any.
 static els_fault_code_t __not_in_flash_func(advance_axis)(stepper_axis_t ax_id) {
     els_axis_state_t *ax  = &s_engine[ax_id];
-    els_ramp_state_t *rmp = &s_ramp[ax_id];
+    slave_t *sl = &s_slave[ax_id];
 
-    if (!els_engine_axis_advance(ax, s_spindle_delta, s_spindle_rate) ||
-        els_engine_axis_backlog_fault(ax)) {
-        return ELS_FAULT_BACKLOG;
+    if (s_spindle_delta == 0 && ax->backlog == 0) return ELS_FAULT_NONE;
+
+    float v_spindle = (float)s_spindle_rate * ax->steps_per_count;
+    bool too_fast   = follow_too_fast(&sl->speed, v_spindle);
+    if (too_fast && !sl->speed.synced) return ELS_FAULT_RATE_EXCEEDED;
+    ax->backlog_allowance = follow_allowed_lag(&sl->speed, v_spindle);
+
+    if (!els_engine_axis_advance(ax, s_spindle_delta)) {
+        return too_fast ? ELS_FAULT_RATE_EXCEEDED : ELS_FAULT_BACKLOG;
     }
     if (ax->backlog == 0) return ELS_FAULT_NONE;
 
@@ -102,9 +138,19 @@ static els_fault_code_t __not_in_flash_func(advance_axis)(stepper_axis_t ax_id) 
     if (!travel_scale_ok(ax_id, ax->position)) return ELS_FAULT_SCALE_MISMATCH;
     if (travel_room(ax_id, ax->position, ax->backlog > 0) < 0) return ELS_FAULT_SOFT_LIMIT;
 
-    uint32_t eff = els_ramp_floor(rmp, ax->predicted_delay);
-    int32_t pushed = els_engine_axis_flush(ax, eff, stepper_fifo_free(ax_id));
-    return pushed < 0 ? ELS_FAULT_SOFT_LIMIT : ELS_FAULT_NONE;
+    bool forward = ax->backlog > 0;
+    if (!dir_ready(ax_id, forward)) return ELS_FAULT_NONE;
+
+    int32_t queued = STEPPER_FIFO_DEPTH - (int32_t)stepper_fifo_free(ax_id);
+    while (queued < STEPPER_FIFO_DEPTH && ax->backlog != 0) {
+        int32_t due = forward ? ax->backlog : -ax->backlog;
+        uint32_t period = follow_next(&sl->speed, v_spindle, due - 1 + queued);
+        int32_t pushed = els_engine_axis_flush(ax, period, 1);
+        if (pushed < 0) return ELS_FAULT_SOFT_LIMIT;
+        if (pushed == 0) break;
+        queued++;
+    }
+    return ELS_FAULT_NONE;
 }
 
 static bool __not_in_flash_func(advance_or_fault)(stepper_axis_t ax_id) {
@@ -114,9 +160,9 @@ static bool __not_in_flash_func(advance_or_fault)(stepper_axis_t ax_id) {
     return false;
 }
 
-// Constant-acceleration limits for a jog, in steps/s and steps/s^2.
+// Speed and acceleration limits, in steps/s and steps/s^2.
 // There are no X settings for these, so X uses the Z speed and acceleration.
-static bool jog_limits(stepper_axis_t axis, float *rate, float *accel) {
+static bool motion_limits(stepper_axis_t axis, float *rate, float *accel) {
     const machine_config_t *cfg = config_get_all();
     if (axis == AXIS_C) {
         *rate  = (float)cfg->c_max_step_rate;
@@ -126,13 +172,39 @@ static bool jog_limits(stepper_axis_t axis, float *rate, float *accel) {
         float cap    = (float)((axis == AXIS_Z) ? cfg->z_max_step_rate : cfg->x_max_step_rate);
         *rate  = cfg->z_max_speed_mm_s * per_mm;
         *accel = cfg->z_accel_mm_s2 * per_mm;
-        // Nothing would stop a jog at the end of travel: keep it slow
-        if (!travel_homed(axis) && *rate > UNHOMED_JOG_MM_S * per_mm) {
-            *rate = UNHOMED_JOG_MM_S * per_mm;
-        }
         if (*rate > cap) *rate = cap;
     }
     return *rate > 0.0f && *accel > 0.0f;
+}
+
+static bool jog_limits(stepper_axis_t axis, float *rate, float *accel) {
+    if (!motion_limits(axis, rate, accel)) return false;
+    if (axis != AXIS_C && !travel_homed(axis)) {
+        // Nothing would stop a jog at the end of travel: keep it slow
+        const machine_config_t *cfg = config_get_all();
+        float slow = UNHOMED_JOG_MM_S * ((axis == AXIS_Z) ? cfg->z_steps_per_mm : cfg->x_steps_per_mm);
+        if (*rate > slow) *rate = slow;
+    }
+    return true;
+}
+
+// Get an axis ready to follow the spindle at num/den steps per count.
+static bool slave_axis(stepper_axis_t axis, int64_t num, int64_t den) {
+    const machine_config_t *cfg = config_get_all();
+    float rate, accel;
+    if (!motion_limits(axis, &rate, &accel)) return false;
+    if (!follow_init(&s_slave[axis].speed, rate, accel)) return false;
+    travel_begin(axis);
+    if (!els_engine_axis_init(&s_engine[axis], axis, num, den,
+                              travel_min_steps(axis), travel_max_steps(axis),
+                              (int32_t)(axis == AXIS_Z ? cfg->z_backlog_threshold
+                                                       : cfg->x_backlog_threshold))) {
+        return false;
+    }
+    s_slave[axis].dir    = 0;
+    s_slave[axis].dir_us = time_us_32();
+    stepper_enable(axis, true);
+    return true;
 }
 
 static void __not_in_flash_func(jog_step)(void) {
@@ -218,10 +290,7 @@ static void __not_in_flash_func(process_command)(uint32_t word) {
             enter_fault(ELS_FAULT_MULTISTART_PPR);
             break;
         }
-        travel_begin(AXIS_Z);
-        if (!els_engine_axis_init(&s_engine[AXIS_Z], AXIS_Z, num, den,
-                                   travel_min_steps(AXIS_Z), travel_max_steps(AXIS_Z),
-                                   (int32_t)cfg->z_backlog_threshold)) {
+        if (!slave_axis(AXIS_Z, num, den)) {
             enter_fault(ELS_FAULT_BAD_RATIO);
             break;
         }
@@ -230,8 +299,6 @@ static void __not_in_flash_func(process_command)(uint32_t word) {
             (cfg->spindle_counts_per_rev / s_starts));
         spindle_arm_start_offset(offset_pulses);
 
-        els_ramp_engage(&s_ramp[AXIS_Z]);
-        stepper_enable(AXIS_Z, true);
         s_state = ELS_STATE_THREADING_ARMED;
         break;
     }
@@ -248,28 +315,16 @@ static void __not_in_flash_func(process_command)(uint32_t word) {
         if (s_feed_axes & 0x01) {
             int64_t num = (int64_t)s_feed_um_rev * cfg->z_steps_per_mm;
             int64_t den = 1000LL * cfg->spindle_counts_per_rev;
-            travel_begin(AXIS_Z);
-            if (!els_engine_axis_init(&s_engine[AXIS_Z], AXIS_Z, num, den,
-                                       travel_min_steps(AXIS_Z), travel_max_steps(AXIS_Z),
-                                       (int32_t)cfg->z_backlog_threshold)) {
+            if (!slave_axis(AXIS_Z, num, den)) {
                 enter_fault(ELS_FAULT_BAD_RATIO); break;
             }
-            els_engine_axis_reset(&s_engine[AXIS_Z]);
-            els_ramp_engage(&s_ramp[AXIS_Z]);
-            stepper_enable(AXIS_Z, true);
         }
         if (s_feed_axes & 0x02) {
             int64_t num = (int64_t)s_feed_um_rev * cfg->x_steps_per_mm;
             int64_t den = 1000LL * cfg->spindle_counts_per_rev;
-            travel_begin(AXIS_X);
-            if (!els_engine_axis_init(&s_engine[AXIS_X], AXIS_X, num, den,
-                                       travel_min_steps(AXIS_X), travel_max_steps(AXIS_X),
-                                       (int32_t)cfg->x_backlog_threshold)) {
+            if (!slave_axis(AXIS_X, num, den)) {
                 enter_fault(ELS_FAULT_BAD_RATIO); break;
             }
-            els_engine_axis_reset(&s_engine[AXIS_X]);
-            els_ramp_engage(&s_ramp[AXIS_X]);
-            stepper_enable(AXIS_X, true);
         }
         s_state = ELS_STATE_FEED_ENGAGED;
         break;
@@ -315,13 +370,12 @@ static void __not_in_flash_func(process_command)(uint32_t word) {
             (uint64_t)angle_tenths * c->spindle_counts_per_rev / 3600u);
         s_index_c_start = spindle_read_count();
         stepper_enable(AXIS_C, true);
-        els_ramp_engage(&s_ramp[AXIS_C]);
+        els_ramp_engage(&s_c_ramp);
         s_state = ELS_STATE_INDEXING;
         break;
     }
     case CMD_DISARM:
         if (s_state == ELS_STATE_THREADING_ARMED) {
-            els_ramp_disengage(&s_ramp[AXIS_Z]);
             stepper_enable(AXIS_Z, false);
             s_state = ELS_STATE_IDLE;
         }
@@ -338,8 +392,6 @@ static void __not_in_flash_func(process_command)(uint32_t word) {
             s_state == ELS_STATE_FEED_ENGAGED      ||
             s_state == ELS_STATE_FEED_HOLD         ||
             s_state == ELS_STATE_TAPER_ENGAGED) {
-            els_ramp_disengage(&s_ramp[AXIS_Z]);
-            els_ramp_disengage(&s_ramp[AXIS_X]);
             stepper_stop(AXIS_Z);
             stepper_stop(AXIS_X);
             stepper_enable(AXIS_Z, false);
@@ -382,8 +434,8 @@ static void __not_in_flash_func(process_command)(uint32_t word) {
         if (s_state == ELS_STATE_THREADING_HOLD) {
             s_resume_pending = true;   // see thread_resume_ready()
         } else if (s_state == ELS_STATE_FEED_HOLD) {
-            els_ramp_engage(&s_ramp[AXIS_Z]);
-            els_ramp_engage(&s_ramp[AXIS_X]);
+            follow_start(&s_slave[AXIS_Z].speed);
+            follow_start(&s_slave[AXIS_X].speed);
             s_state = s_held_state;
         }
         break;
@@ -417,21 +469,8 @@ void els_fsm_init(void) {
     memset(s_engine, 0, sizeof(s_engine));
     travel_init();
 
-    for (int i = 0; i < AXIS_COUNT; i++) {
-        uint32_t min_d, max_d, delta;
-        switch (i) {
-        case AXIS_Z:
-            min_d = cfg->z_ramp_min_delay; max_d = cfg->z_ramp_max_delay;
-            delta = cfg->z_ramp_delta; break;
-        case AXIS_X:
-            min_d = cfg->x_ramp_min_delay; max_d = cfg->x_ramp_max_delay;
-            delta = cfg->x_ramp_delta; break;
-        default: // AXIS_C
-            min_d = cfg->c_ramp_min_delay; max_d = 2500000u;
-            delta = cfg->c_ramp_delta; break;
-        }
-        els_ramp_init(&s_ramp[i], min_d, max_d, delta);
-    }
+    memset(s_slave, 0, sizeof(s_slave));
+    els_ramp_init(&s_c_ramp, cfg->c_ramp_min_delay, 2500000u, cfg->c_ramp_delta);
 
     s_status_front = &s_status_bufs[0];
     s_status_back  = &s_status_bufs[1];
@@ -490,7 +529,7 @@ void __not_in_flash_func(els_fsm_step)(void) {
         if (!thread_resume_ready()) break;
         s_resume_pending = false;
         spindle_index_latch_clear();   // drop index faults from before the resume
-        els_ramp_engage(&s_ramp[AXIS_Z]);
+        follow_start(&s_slave[AXIS_Z].speed);
         s_state = ELS_STATE_THREADING_ENGAGED;
         advance_or_fault(AXIS_Z);
         break;
@@ -532,7 +571,7 @@ void __not_in_flash_func(els_fsm_step)(void) {
         bool fwd = (error > 0);
         stepper_set_dir(AXIS_C, fwd);
 
-        uint32_t delay = els_ramp_step(&s_ramp[AXIS_C]);
+        uint32_t delay = els_ramp_step(&s_c_ramp);
         if (delay != UINT32_MAX) {
             stepper_push(AXIS_C, delay);
         }

@@ -7,7 +7,7 @@ MOCK_SRCS = mock_flash.c
 MOCK_SPINDLE = mock_spindle.c
 MOCK_SAFETY = mock_safety.c
 ELS_SRCS = $(SRC_DIR)/els_engine.c $(SRC_DIR)/els_ramp.c
-FSM_SRCS = $(SRC_DIR)/els_fsm.c $(SRC_DIR)/jog_ramp.c $(SRC_DIR)/travel.c $(ELS_SRCS)
+FSM_SRCS = $(SRC_DIR)/els_fsm.c $(SRC_DIR)/jog_ramp.c $(SRC_DIR)/follow.c $(SRC_DIR)/travel.c $(ELS_SRCS)
 TESTS = test_config test_protocol test_encoder test_stepper test_els \
         test_bresenham test_ramp test_ratio test_softlimit test_fsm test_multistart \
         test_spindle test_status test_estop \
@@ -25,7 +25,7 @@ test: $(TESTS)
 test_config: test_config.c $(SRC_DIR)/config.c $(MOCK_SRCS)
 	$(CC) $(CFLAGS) -o $@ $^ $(LDFLAGS)
 
-FSM_SRCS = $(SRC_DIR)/els_fsm.c $(SRC_DIR)/jog_ramp.c $(SRC_DIR)/travel.c $(ELS_SRCS)
+FSM_SRCS = $(SRC_DIR)/els_fsm.c $(SRC_DIR)/jog_ramp.c $(SRC_DIR)/follow.c $(SRC_DIR)/travel.c $(ELS_SRCS)
 
 test_protocol: test_protocol.c $(SRC_DIR)/protocol.c $(SRC_DIR)/els.c $(SRC_DIR)/stepper.c $(SRC_DIR)/config.c $(FSM_SRCS) $(MOCK_SRCS) $(MOCK_SPINDLE) $(MOCK_SAFETY) mock_encoder.c
 	$(CC) $(CFLAGS) -o $@ $^ $(LDFLAGS)

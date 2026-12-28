@@ -310,8 +310,8 @@ typedef struct {
     int32_t  backlog;
     int32_t  backlog_threshold; // from config; if exceeded, caller must FAULT
 
-    // Rate predictor: exponential moving average of step interval (PIO cycles)
-    uint32_t predicted_delay; // current best estimate; updated each spindle edge
+    int32_t  backlog_allowance; // extra while catching up with the spindle (follow.h)
+    float    steps_per_count;   // ratio_num / ratio_den, for speeds only
 
     // Axis identity (for stepper_push calls)
     stepper_axis_t axis;
@@ -329,19 +329,18 @@ bool els_engine_axis_init(els_axis_state_t *ax, stepper_axis_t axis,
 void els_engine_axis_reset(els_axis_state_t *ax);
 
 // Advance the Bresenham accumulator by `spindle_delta` counts.
-// For each overflow, increments backlog and updates predicted_delay.
+// For each overflow, increments backlog.
 // Does not push to FIFO — caller drains backlog via els_engine_axis_flush.
 // Returns false if soft_min or soft_max would be crossed (caller must FAULT).
 // Core 0. __not_in_flash_func.
-bool els_engine_axis_advance(els_axis_state_t *ax, int32_t spindle_delta,
-                             uint32_t spindle_rate_cppc);
+bool els_engine_axis_advance(els_axis_state_t *ax, int32_t spindle_delta);
 
 // Push up to `max_steps` steps from the backlog into the stepper FIFO.
-// Uses predicted_delay as the FIFO delay value (already ramp-floored by caller).
+// Each step lasts `period` clock cycles in total (from follow_next()).
 // Returns the number of steps pushed. Decrements backlog accordingly.
 // Returns -1 if soft limit would be crossed mid-flush (caller must FAULT).
 // Core 0. __not_in_flash_func.
-int32_t els_engine_axis_flush(els_axis_state_t *ax, uint32_t effective_delay,
+int32_t els_engine_axis_flush(els_axis_state_t *ax, uint32_t period,
                               int32_t max_steps);
 
 // True if backlog > backlog_threshold.
@@ -352,6 +351,8 @@ bool els_engine_axis_backlog_fault(const els_axis_state_t *ax);
 ```
 
 ### B.7.4 `els_ramp.h`
+
+Used for indexing only. Feed and threading use `follow.h`, jogging uses `jog_ramp.h`.
 
 ```c
 #ifndef ELS_RAMP_H
@@ -393,11 +394,6 @@ void els_ramp_disengage(els_ramp_state_t *r);
 // When phase == RAMP_IDLE, returns UINT32_MAX (no step should emit).
 // Core 0. __not_in_flash_func.
 uint32_t els_ramp_step(els_ramp_state_t *r);
-
-// The ramp floor: effective_delay = max(bresenham_delay, ramp_delay).
-// Callers use this to blend ramp with Bresenham in threading/feed modes.
-// Core 0. __not_in_flash_func.
-uint32_t els_ramp_floor(const els_ramp_state_t *r, uint32_t bresenham_delay);
 
 // True if the ramp has fully stopped (phase == RAMP_IDLE after a disengage).
 // Core 0. __not_in_flash_func.
@@ -599,7 +595,7 @@ int32_t x_soft_max_steps;
 uint32_t z_backlog_threshold;  // default: 16
 uint32_t x_backlog_threshold;  // default: 16
 
-// Ramp parameters (PIO cycles)
+// Ramp parameters (PIO cycles). The z_/x_ fields are unused, kept for the flash layout
 uint32_t z_ramp_min_delay;   // at full speed; derived from z_max_step_rate
 uint32_t z_ramp_max_delay;   // at standstill; large number (~125000 = 1 step/ms)
 uint32_t z_ramp_delta;       // delay change per step during accel/decel

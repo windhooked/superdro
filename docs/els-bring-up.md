@@ -95,7 +95,23 @@ make test
 **Pass criteria:**
 - Mean step interval matches `60 / (RPM × steps_per_rev)` ±5%.
 - Standard deviation of step interval < 10% of mean (the ±10% variance requirement from PRD §0).
-- `z_backlog` stays 0 throughout.
+- `z_backlog` returns to 0 after the run-in and stays there.
+
+**Run-in:** the axis starts from standstill at the index pulse, so the first part of the pass is
+not in step with the spindle. Start the tool at least this far from the work: about
+3 × speed² / `z_accel_mm_s2`, where speed = pitch × RPM / 60. At the default 100 mm/s²:
+
+| Carriage speed | Example | Start clear of the work by |
+|---|---|---|
+| 5 mm/s | 1.5 mm at 200 RPM | 1 mm |
+| 7.5 mm/s | 1.5 mm at 300 RPM | 2 mm |
+| 12.5 mm/s | 1.5 mm at 500 RPM | 5 mm |
+| 20 mm/s | 1.5 mm at 800 RPM | 12 mm |
+
+The same applies when a held thread is resumed: withdraw the tool first. Keep the carriage
+speed below about three quarters of `z_max_speed_mm_s`; close to it, or above, the thread is
+refused with `rate_exceeded`. These figures are from simulation. Repeat this step at 200, 500
+and 800 RPM, and check the run-in with a scribe pass before cutting.
 
 **Reference calculation:** At 300 RPM, 1.0 mm pitch, 167 steps/mm, steps/rev = 167: step rate = 300/60 × 167 = 835 steps/sec, interval ≈ 1.20 ms. Spec: σ < 0.12 ms.
 
