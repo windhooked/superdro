@@ -9,11 +9,13 @@
 static float   s_pitch_mm    = 0.0f;
 static uint8_t s_starts      = 1;     // multi-start settings for els_engage()
 static uint8_t s_start_index = 0;
+static bool    s_left_hand   = false;
 
 void els_init(void) {
     s_pitch_mm    = 0.0f;
     s_starts      = 1;
     s_start_index = 0;
+    s_left_hand   = false;
     els_fsm_init();
 }
 
@@ -61,6 +63,16 @@ bool els_engage(void) {
     int64_t num, den;
     if (!thread_ratio(s_pitch_mm, &num, &den)) return false;
     return els_arm_threading(num, den, s_starts, s_start_index);
+}
+
+bool els_set_left_hand(bool left_hand) {
+    if (els_fsm_get_state() != ELS_STATE_IDLE) return false;
+    s_left_hand = left_hand;
+    return true;
+}
+
+bool els_get_left_hand(void) {
+    return s_left_hand;
 }
 
 void els_set_starts(uint8_t starts, uint8_t start_index) {
@@ -113,7 +125,7 @@ bool els_arm_threading(int64_t ratio_num, int64_t ratio_den,
     uint32_t starts_payload = ((uint32_t)(starts ? starts : 1u) << 8)
                               | (uint32_t)(start_index & 0xFFu);
     els_fsm_event(CMD_SET_STARTS, starts_payload);
-    els_fsm_event(CMD_ARM_THREADING, slot);
+    els_fsm_event(CMD_ARM_THREADING, slot | (s_left_hand ? ARM_LEFT_HAND : 0u));
     els_state_t st = els_fsm_get_state();
     return st == ELS_STATE_THREADING_ARMED || st == ELS_STATE_THREADING_ENGAGED;
 }

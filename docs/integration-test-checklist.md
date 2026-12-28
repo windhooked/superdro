@@ -86,6 +86,7 @@ See `docs/els-bring-up.md` for the full step-by-step procedure. This section is 
 - [ ] Step pulses visible on LA at correct rate relative to spindle
 - [ ] `els_disengage()` stops Z motion, state = IDLE
 - [ ] M10×1.5 at 200, 500 and 800 RPM: no fault, and scribe passes at all three speeds share one groove after the run-in
+- [ ] Spindle forward: RH thread moves toward the chuck (Z decreases), LH away from it; check without a workpiece
 - [ ] Direction is right from the first step after jogging the other way
 
 ### Step 3 — Soft limits

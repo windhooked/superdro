@@ -25,6 +25,12 @@ els_state_t els_get_state(void);
 int32_t     els_get_error(void);    // returns z_backlog (closest analog)
 
 // ---- Extended API ----
+// Hand of the next thread. With the spindle turning forward, a right-hand thread (the
+// default) moves Z in the negative direction, toward the chuck, and a left-hand one in the
+// positive direction. Only when idle.
+bool els_set_left_hand(bool left_hand);
+bool els_get_left_hand(void);
+
 // Set pitch and starts, then arm. Same thread as els_set_pitch() + els_engage().
 bool els_arm_pitch(float pitch_mm, uint8_t starts, uint8_t start_index);
 // For the next els_engage(). Setting a different pitch goes back to one start.

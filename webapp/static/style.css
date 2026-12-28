@@ -1089,7 +1089,6 @@ body {
     background: #802A00;
 }
 
-.els-dir-btn:disabled,
 .els-retract-btn:disabled,
 .els-engage-btn:disabled {
     opacity: 0.4;

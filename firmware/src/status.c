@@ -24,6 +24,7 @@ void status_build(status_snapshot_t *out, const els_status_t *els) {
                           els->state == ELS_STATE_FEED_HOLD),
         .estop         = els->estop,
         .pitch_mm      = els_get_pitch(),
+        .left_hand     = els_get_left_hand(),
         .els_state     = els->state,
         .els_fault     = els->fault,
         .z_backlog     = els->z_backlog,

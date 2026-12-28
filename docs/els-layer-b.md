@@ -758,7 +758,7 @@ New JSON fields in status tx (`status_snapshot_t` equivalent):
 
 `pos.x` / `pos.z` are measured by the glass scales. `z_pos_steps` / `x_pos_steps` are the steps commanded by the ELS; they do not move the DRO.
 
-New JSON commands in rx parser. `dir` is optional and must be `"rh"`: left-hand threads are not supported yet and are refused.
+New JSON commands in rx parser. `dir` is `"rh"` or `"lh"`. With the spindle turning forward, a right-hand thread moves Z in the negative direction, toward the chuck. `set_pitch` and `engage` keep the last `dir` if it is left out; `arm` takes `"rh"`.
 
 | Command key | Payload fields | Maps to |
 |---|---|---|

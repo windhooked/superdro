@@ -209,9 +209,10 @@
                     <div class="els-control-group">
                         <div class="els-control-label">DIRECTION</div>
                         <div class="els-btn-group">
-                            <button class="btn els-dir-btn active" data-dir="rh">RH</button>
+                            <button class="btn els-dir-btn active" data-dir="rh"
+                                    onclick="setElsDir('rh')">RH</button>
                             <button class="btn els-dir-btn" data-dir="lh"
-                                    disabled title="Left-hand threads are not supported yet">LH</button>
+                                    onclick="setElsDir('lh')">LH</button>
                         </div>
                     </div>
 

@@ -161,6 +161,11 @@ void     multicore_fifo_push_blocking(uint32_t w) { fifo_word = w; fifo_full = t
 
 // ---- Helpers ----
 
+// Steps made in the direction of the thread: right-hand ones run toward negative Z
+static int32_t along(void) {
+    return els_get_left_hand() ? sim[AXIS_Z].pos : -sim[AXIS_Z].pos;
+}
+
 static void tick(void) {
     _mock_time_us += LOOP_US;
     sim_run();
@@ -393,7 +398,7 @@ TEST(test_thread_resumes_in_same_groove) {
         run_ms(700 + trial * 37);
 
         double per_count = 1000.0 / 6.0 / CPR;         // Z steps per spindle count
-        double offset = sim[AXIS_Z].pos - spindle_cnt * per_count;
+        double offset = along() - spindle_cnt * per_count;
 
         els_feed_hold();
         run_ms(130 + trial * 91);
@@ -407,7 +412,7 @@ TEST(test_thread_resumes_in_same_groove) {
         run_ms(900);
         assert(els_get_state() == ELS_STATE_THREADING_ENGAGED);
 
-        double lag = offset - (sim[AXIS_Z].pos - spindle_cnt * per_count);
+        double lag = offset - (along() - spindle_cnt * per_count);
         double leads = lag / (CPR * per_count);
         assert(leads > 0.5);
         assert(fabs(leads - round(leads)) * 1.0 < 0.015);   // mm at 1 mm lead
@@ -424,13 +429,13 @@ TEST(test_resume_waits_for_a_stopped_spindle) {
     els_feed_hold();
     run_ms(20);
     rpm = 0;
-    int32_t held = sim[AXIS_Z].pos;
+    int32_t held = along();
     els_resume();
     run_ms(1000);
-    assert(els_get_state() == ELS_STATE_THREADING_HOLD && sim[AXIS_Z].pos == held);
+    assert(els_get_state() == ELS_STATE_THREADING_HOLD && along() == held);
     rpm = 120;
     run_ms(600);
-    assert(els_get_state() == ELS_STATE_THREADING_ENGAGED && sim[AXIS_Z].pos > held);
+    assert(els_get_state() == ELS_STATE_THREADING_ENGAGED && along() > held);
 }
 
 // ---- Following the spindle ----
@@ -446,7 +451,7 @@ static void engage_thread(float pitch, double speed) {
 }
 // Steps the axis is behind the thread, at 1000 steps per 6 mm
 static double thread_lag(float pitch) {
-    return (spindle_pos - index_cnt) * pitch * 1000.0 / 6.0 / CPR - sim[AXIS_Z].pos;
+    return (spindle_pos - index_cnt) * pitch * 1000.0 / 6.0 / CPR - along();
 }
 
 TEST(test_thread_locks_on_at_any_speed) {
@@ -461,7 +466,7 @@ TEST(test_thread_locks_on_at_any_speed) {
         rate_noise = b ? 0.10 : 0.0;
         engage_thread(pitch[p], speed[s]);
         while (els_get_state() == ELS_STATE_THREADING_ENGAGED &&
-               slide_mm(AXIS_Z) < 4.0 * v * v / 100.0 + 0.5) tick();
+               fabs(slide_mm(AXIS_Z)) < 4.0 * v * v / 100.0 + 0.5) tick();
         stats_reset(AXIS_Z);
         for (int i = 0; i < 50000; i++) {
             tick();
@@ -490,8 +495,9 @@ TEST(test_run_in_keeps_to_the_acceleration) {
 // Passes at different speeds must cut the same groove once in step
 TEST(test_passes_at_different_speeds_share_the_groove) {
     static const double speed[] = {100, 300, 600, 900};
-    for (int s = 0; s < 4; s++) {
+    for (int s = 0; s < 4; s++) for (int left = 0; left < 2; left++) {
         setup();
+        els_set_left_hand(left);
         engage_thread(1.5f, speed[s]);
         run_ms(1200);
         double lag = thread_lag(1.5f);
@@ -555,7 +561,7 @@ static void assert_pitch(double pitch) {
     double turns = (double)(spindle_pos - from) / CPR;
     assert(turns > 15);
     double step = 1.0 / (double)config_get_all()->z_steps_per_mm;
-    assert(fabs(slide_mm(AXIS_Z) - turns * pitch) < 2.0 * step + 1e-4 * turns);
+    assert(fabs((els_get_left_hand() ? 1 : -1) * slide_mm(AXIS_Z) - turns * pitch) < 2.0 * step + 1e-4 * turns);
     els_disengage();
 }
 
@@ -636,10 +642,10 @@ TEST(test_sudden_reversal_never_misdirects_a_step) {
 // Run, checking that the thread carries on and the axis never steps back
 static void run_threading(double ms) {
     for (int i = 0; i < (int)(ms * 1000 / LOOP_US); i++) {
-        int32_t pos = sim[AXIS_Z].pos;
+        int32_t pos = along();
         tick();
         assert(els_get_state() == ELS_STATE_THREADING_ENGAGED);
-        assert(sim[AXIS_Z].pos >= pos);
+        assert(along() >= pos);
     }
 }
 
@@ -712,19 +718,46 @@ TEST(test_engage_command) {
     send("{\"cmd\":\"engage\"}\n");
     rpm = 200;
     run_ms(1000);
-    assert(els_get_state() == ELS_STATE_THREADING_ENGAGED && sim[AXIS_Z].pos > 0);
+    assert(els_get_state() == ELS_STATE_THREADING_ENGAGED && sim[AXIS_Z].pos < 0);
     send("{\"cmd\":\"disengage\"}\n");
     assert(els_get_state() == ELS_STATE_IDLE);
 }
 
-TEST(test_left_hand_threads_are_refused) {
+// Right-hand threads run toward the chuck (negative Z), left-hand ones away from it, also
+// just after moving the other way
+TEST(test_thread_direction) {
+    static const char *arm[] = {"{\"cmd\":\"arm\",\"pitch\":1.5}\n",
+                                "{\"cmd\":\"arm\",\"pitch\":1.5,\"dir\":\"rh\"}\n",
+                                "{\"cmd\":\"arm\",\"pitch\":1.5,\"dir\":\"lh\"}\n"};
+    for (int i = 0; i < 3; i++) {
+        int dir = i == 2 ? 1 : -1;
+        setup();
+        assert(els_jog_start(AXIS_Z, -dir, 100));
+        run_until_idle();
+        int32_t from = sim[AXIS_Z].pos;
+        rpm = 120;
+        send(arm[i]);
+        while (els_get_state() == ELS_STATE_THREADING_ARMED) tick();
+        while (els_get_state() == ELS_STATE_THREADING_ENGAGED && (sim[AXIS_Z].pos - from) * dir < 500) {
+            tick();
+            assert((sim[AXIS_Z].pos - from) * dir >= 0);
+        }
+        assert(els_get_state() == ELS_STATE_THREADING_ENGAGED);
+    }
+}
+
+TEST(test_direction_commands) {
     setup();
-    send("{\"cmd\":\"set_pitch\",\"pitch\":1.5}\n");
-    send("{\"cmd\":\"set_pitch\",\"pitch\":2.0,\"dir\":\"lh\"}\n");
-    assert(els_get_pitch() == 1.5f);
-    send("{\"cmd\":\"engage\",\"dir\":\"lh\"}\n");
-    send("{\"cmd\":\"arm\",\"pitch\":1.5,\"dir\":\"lh\"}\n");
-    assert(els_get_state() == ELS_STATE_IDLE);
+    send("{\"cmd\":\"set_pitch\",\"dir\":\"lh\"}\n");       // before any pitch
+    assert(els_get_left_hand() && els_get_pitch() == 0.0f);
+    send("{\"cmd\":\"set_pitch\",\"pitch\":1.5}\n");         // keeps the hand
+    assert(els_get_left_hand() && els_get_pitch() == 1.5f);
+    send("{\"cmd\":\"set_pitch\",\"pitch\":2.0,\"dir\":\"up\"}\n");
+    assert(els_get_left_hand() && els_get_pitch() == 1.5f);
+    send("{\"cmd\":\"engage\",\"dir\":\"rh\"}\n");
+    assert(!els_get_left_hand() && els_get_state() == ELS_STATE_THREADING_ARMED);
+    send("{\"cmd\":\"set_pitch\",\"dir\":\"lh\"}\n");       // not while armed
+    assert(!els_get_left_hand());
 }
 
 TEST(test_jog_stops_inside_the_limits) {
@@ -785,13 +818,18 @@ TEST(test_feed_faults_before_crossing) {
 }
 
 TEST(test_thread_faults_before_crossing) {
-    setup_limits();
-    rpm = 120;
-    els_set_pitch(1.0f);                   // 2 mm/s
-    assert(els_engage());
-    for (int i = 0; i < 1300000 && els_get_state() != ELS_STATE_FAULT; i++) tick();
-    assert(els_fsm_get_fault() == ELS_FAULT_SOFT_LIMIT);
-    assert(slide_mm(AXIS_Z) <= 20.0 && slide_mm(AXIS_Z) > 19.8);
+    for (int left = 0; left < 2; left++) {
+        double limit = left ? 20.0 : 30.0; // either way from 0
+        setup_limits();
+        rpm = 120;
+        els_set_left_hand(left);
+        els_set_pitch(1.0f);               // 2 mm/s
+        assert(els_engage());
+        for (int i = 0; i < 1800000 && els_get_state() != ELS_STATE_FAULT; i++) tick();
+        assert(els_fsm_get_fault() == ELS_FAULT_SOFT_LIMIT);
+        double mm = slide_mm(AXIS_Z) * (left ? 1 : -1);
+        assert(mm <= limit && mm > limit - 0.2);
+    }
 }
 
 TEST(test_bad_scale_faults) {
@@ -980,7 +1018,8 @@ int main(void) {
     RUN(test_hold_while_behind_keeps_the_groove);
     RUN(test_reversal_still_stops_a_thread);
     RUN(test_engage_command);
-    RUN(test_left_hand_threads_are_refused);
+    RUN(test_thread_direction);
+    RUN(test_direction_commands);
     RUN(test_jog_stops_inside_the_limits);
     RUN(test_limits_follow_moves_by_hand);
     RUN(test_feed_faults_before_crossing);

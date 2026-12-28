@@ -24,6 +24,7 @@ typedef struct {
     bool             feed_hold;
     bool             estop;
     float            pitch_mm;       // current thread pitch (0 if not set)
+    bool             left_hand;      // hand of the thread set up
     // ELS Phase 2
     els_state_t      els_state;      // full FSM state
     els_fault_code_t els_fault;      // fault code (valid when els_state == ELS_STATE_FAULT)

@@ -42,6 +42,7 @@ type Manager struct {
 
 	// Sim ELS state (protected by mu)
 	simPitch       float64 // 0 until set
+	simDir         string
 	simPass        int
 	simEngaged     bool
 	simEngagedAt   time.Time          // the thread starts simIndexWait later
@@ -60,6 +61,7 @@ func NewManager(cfg Config, logger *zap.Logger) *Manager {
 		logger:         logger.Named("serial"),
 		statusCh:       make(chan json.RawMessage, 64),
 		commandCh:      make(chan json.RawMessage, 32),
+		simDir:         "rh",
 		simHome:        map[string]float64{},
 		simHomePending: map[string]bool{},
 	}
@@ -325,8 +327,8 @@ func simAck(cmd, refused string) json.RawMessage {
 
 // refuseThread says why a thread cannot be set up, as the firmware does. Empty if it can.
 func (m *Manager) refuseThread(dir string) string {
-	if dir != "" && dir != "rh" {
-		return "only right-hand threads are supported"
+	if dir != "" && dir != "rh" && dir != "lh" {
+		return "dir must be rh or lh"
 	}
 	if m.simEngaged {
 		return "stop the present motion first"
@@ -355,6 +357,7 @@ func (m *Manager) runSimulated(ctx context.Context) {
 				engaged := m.simEngaged
 				held := m.simHeld
 				pitch := m.simPitch
+				dir := m.simDir
 				armed := engaged && time.Since(m.simEngagedAt) < simIndexWait
 				pass := m.simPass
 				targetDepth := m.simTargetDepth
@@ -402,6 +405,7 @@ func (m *Manager) runSimulated(ctx context.Context) {
 					"state":     state,
 					"fh":        engaged && held,
 					"pitch":     pitch,
+					"dir":       dir,
 					"els_state": elsState,
 				}
 				pos := status["pos"].(map[string]interface{})
@@ -541,17 +545,25 @@ func (m *Manager) handleSimCommand(cmd json.RawMessage) {
 		})
 	case "set_pitch":
 		var full struct {
-			Pitch float64 `json:"pitch"`
-			Dir   string  `json:"dir"`
+			Pitch *float64 `json:"pitch"`
+			Dir   string   `json:"dir"`
 		}
 		json.Unmarshal(cmd, &full)
 		m.mu.Lock()
 		refused := m.refuseThread(full.Dir)
-		if refused == "" && full.Pitch <= 0 {
+		if refused == "" && full.Pitch == nil && full.Dir == "" {
+			refused = "missing pitch"
+		}
+		if refused == "" && full.Pitch != nil && *full.Pitch <= 0 {
 			refused = "invalid pitch or would exceed max step rate"
 		}
 		if refused == "" {
-			m.simPitch = full.Pitch
+			if full.Pitch != nil {
+				m.simPitch = *full.Pitch
+			}
+			if full.Dir != "" {
+				m.simDir = full.Dir
+			}
 		}
 		m.mu.Unlock()
 		ack = simAck("set_pitch", refused)
@@ -569,6 +581,9 @@ func (m *Manager) handleSimCommand(cmd json.RawMessage) {
 		if refused == "" {
 			m.simEngaged = true
 			m.simEngagedAt = time.Now()
+			if full.Dir != "" {
+				m.simDir = full.Dir
+			}
 			m.simPass = 1
 			m.simSchedule = nil
 			m.simTotalPasses = 0

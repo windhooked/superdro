@@ -85,13 +85,16 @@ static bool json_get_axis(const char *json, stepper_axis_t *out) {
     return true;
 }
 
-// Whether a thread can be set up now. Tells the UI why if not. Left-hand threads are not
-// supported, and must be refused: the tool would cut a right-hand one.
-static bool ready_for_thread(const char *cmd, const char *json) {
+// Whether a thread can be set up now. Tells the UI why if not. *left_hand is set from
+// "dir" ("rh" or "lh") if there is one.
+static bool ready_for_thread(const char *cmd, const char *json, bool *left_hand) {
     char hand[8];
-    if (json_get_string(json, "dir", hand, sizeof(hand)) && strcmp(hand, "rh") != 0) {
-        protocol_send_ack(cmd, false, "only right-hand threads are supported");
-        return false;
+    if (json_get_string(json, "dir", hand, sizeof(hand))) {
+        *left_hand = strcmp(hand, "lh") == 0;
+        if (!*left_hand && strcmp(hand, "rh") != 0) {
+            protocol_send_ack(cmd, false, "dir must be rh or lh");
+            return false;
+        }
     }
     els_state_t st = els_get_state();
     if (st == ELS_STATE_IDLE) return true;
@@ -164,7 +167,7 @@ void protocol_send_status(const status_snapshot_t *s) {
 
     snprintf(buf, sizeof(buf),
         "{\"pos\":{\"x\":%.3f,\"z\":%.3f},\"rpm\":%.0f,\"state\":\"%s\","
-        "\"fh\":%s,\"pitch\":%.3f,"
+        "\"fh\":%s,\"pitch\":%.3f,\"dir\":\"%s\","
         "\"els_state\":\"%s\",\"els_fault\":\"%s\","
         "\"z_backlog\":%ld,\"x_backlog\":%ld,"
         "\"z_pos_steps\":%ld,\"x_pos_steps\":%ld,"
@@ -173,7 +176,7 @@ void protocol_send_status(const status_snapshot_t *s) {
         "\"index_latched\":%s,\"estop\":%s}",
         s->x_pos_mm, s->z_pos_mm, s->rpm, state_str,
         s->feed_hold ? "true" : "false",
-        s->pitch_mm,
+        s->pitch_mm, s->left_hand ? "lh" : "rh",
         els_state_str(s->els_state),
         els_fault_str(s->els_fault),
         (long)s->z_backlog, (long)s->x_backlog,
@@ -310,24 +313,30 @@ static void handle_command(const char *json) {
 
     // ---- ELS legacy commands (Phase 1 compat) ----
 
-    // set_pitch: {"cmd":"set_pitch","pitch":1.5,"dir":"rh"}  for the next engage
+    // set_pitch: {"cmd":"set_pitch","pitch":1.5,"dir":"rh"}  for the next engage.
+    // Either one can be left out to keep it as it is.
     } else if (strcmp(cmd, "set_pitch") == 0) {
-        float pitch;
-        if (!json_get_float(json, "pitch", &pitch)) {
+        float pitch = els_get_pitch();
+        bool  left  = els_get_left_hand();
+        bool  given = json_get_float(json, "pitch", &pitch);
+        if (!given && strstr(json, "\"dir\"") == NULL) {
             protocol_send_ack("set_pitch", false, "missing pitch");
-        } else if (ready_for_thread("set_pitch", json)) {
-            if (els_set_pitch(pitch)) {
+        } else if (ready_for_thread("set_pitch", json, &left)) {
+            if (!given || els_set_pitch(pitch)) {
+                els_set_left_hand(left);
                 protocol_send_ack("set_pitch", true, NULL);
             } else {
                 protocol_send_ack("set_pitch", false, "invalid pitch or would exceed max step rate");
             }
         }
 
-    // engage: {"cmd":"engage"}  arms with the pitch and starts last set
+    // engage: {"cmd":"engage"}  arms with the pitch, hand and starts last set
     } else if (strcmp(cmd, "engage") == 0 || strcmp(cmd, "els_engage") == 0) {
+        bool left = els_get_left_hand();
         if (els_get_pitch() <= 0.0f) {
             protocol_send_ack(cmd, false, "set a pitch first");
-        } else if (ready_for_thread(cmd, json)) {
+        } else if (ready_for_thread(cmd, json, &left)) {
+            els_set_left_hand(left);
             send_armed_ack(cmd, els_engage());
         }
 
@@ -349,15 +358,17 @@ static void handle_command(const char *json) {
     } else if (strcmp(cmd, "arm") == 0) {
         float pitch = 0.0f;
         int32_t starts = 1, start_idx = 0;
+        bool left = false;
         json_get_int(json, "starts", &starts);
         json_get_int(json, "start_index", &start_idx);
         if (!json_get_float(json, "pitch", &pitch)) {
             protocol_send_ack("arm", false, "missing pitch");
-        } else if (ready_for_thread("arm", json)) {
+        } else if (ready_for_thread("arm", json, &left)) {
             if (!els_set_pitch(pitch)) {
                 protocol_send_ack("arm", false, "invalid pitch or would exceed max step rate");
                 return;
             }
+            els_set_left_hand(left);
             send_armed_ack("arm", els_arm_pitch(pitch, (uint8_t)starts, (uint8_t)start_idx));
         }
 

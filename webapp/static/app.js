@@ -28,8 +28,9 @@ const state = {
     elsGrade: 'coarse',         // 'coarse' | 'fine'
     elsPitch: null,             // mm (always stored as mm internally)
     elsSelectedLabel: null,     // label of selected thread button (for unique highlight)
-    elsDir: 'rh',               // the firmware only cuts right-hand threads
+    elsDir: 'rh',               // 'rh' | 'lh'
     elsReportedPitch: 0,        // pitch the machine reports, 0 if none set
+    elsReportedDir: null,       // direction the machine reports
     elsEngaged: false,
     elsPass: 0,
     elsState: 'DISENGAGED',     // 'DISENGAGED' | 'ARMED' | 'ENGAGED' | 'HOLDING' | 'ALARM'
@@ -250,12 +251,14 @@ function handleStatus(msg) {
     state.zMach = msg.z_mach ?? null;
     state.elsFault = msg.els_fault || 'none';
 
-    // The machine's own pitch, so that the display always shows what ENGAGE will cut
-    const pitchChanged = msg.pitch !== undefined && msg.pitch !== state.elsReportedPitch;
+    // The machine's own pitch and direction, so that the display always shows what ENGAGE will cut
+    const threadChanged = msg.pitch !== state.elsReportedPitch || msg.dir !== state.elsReportedDir;
     if (msg.pitch !== undefined) {
         state.elsReportedPitch = msg.pitch;
         state.elsPitch = msg.pitch > 0 ? msg.pitch : null;
     }
+    state.elsReportedDir = msg.dir;
+    state.elsDir = msg.dir || 'rh';
     if (msg.target_depth !== undefined) {
         state.elsCurrentTargetDepth = msg.target_depth;
     }
@@ -293,7 +296,7 @@ function handleStatus(msg) {
 
     updateDRO();
     updateELSDisplay();
-    if (pitchChanged) renderElsTab();
+    if (threadChanged) renderElsTab();
 }
 
 function setActiveAxis(axis) {
@@ -1004,6 +1007,10 @@ function setCustomPitch() {
     sendCommand({ cmd: 'set_pitch', pitch: val, dir: state.elsDir });
     recalcDepthSchedule();
     renderElsTab();
+}
+
+function setElsDir(dir) {
+    sendCommand({ cmd: 'set_pitch', dir: dir });   // shown once the machine reports it
 }
 
 function elsEngage() {

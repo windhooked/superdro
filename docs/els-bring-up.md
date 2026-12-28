@@ -73,6 +73,7 @@ make test
 **Setup:** Z stepper wired to GP8 (step), GP9 (dir), GP10 (enable). CL57T driver powered. LA channel on GP8 (step pulses).
 
 **Procedure:**
+0. Without a workpiece: jog Z with `dir` 1. It must move **away from** the chuck, and the Z reading must increase. If the motor goes the other way, reverse it at the driver; if the reading does, swap the A and B signals of the scale. Threads rely on this.
 1. Configure a 1.0 mm pitch thread: `{"cmd":"arm", "pitch":1.0, "starts":1, "start_index":0}`
 2. Rotate spindle exactly 10 revolutions by hand (count from index pulse).
 3. Measure Z travel with a dial indicator.

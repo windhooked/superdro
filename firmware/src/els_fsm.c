@@ -26,6 +26,7 @@ static els_ramp_state_t s_c_ramp;               // indexing
 // Axes slaved to the spindle
 typedef struct {
     follow_t speed;
+    bool     reverse;     // moves in the negative direction for a forward spindle
     int8_t   dir;         // direction output: +1, -1, or 0 while changing
     uint32_t dir_us;      // when dir last changed
 } slave_t;
@@ -122,14 +123,15 @@ static els_fault_code_t __not_in_flash_func(advance_axis)(stepper_axis_t ax_id) 
     els_axis_state_t *ax  = &s_engine[ax_id];
     slave_t *sl = &s_slave[ax_id];
 
-    if (s_spindle_delta == 0 && ax->backlog == 0) return ELS_FAULT_NONE;
+    int32_t delta = sl->reverse ? -s_spindle_delta : s_spindle_delta;
+    if (delta == 0 && ax->backlog == 0) return ELS_FAULT_NONE;
 
     float v_spindle = (float)s_spindle_rate * ax->steps_per_count;
     bool too_fast   = follow_too_fast(&sl->speed, v_spindle);
     if (too_fast && !sl->speed.synced) return ELS_FAULT_RATE_EXCEEDED;
     ax->backlog_allowance = follow_allowed_lag(&sl->speed, v_spindle);
 
-    if (!els_engine_axis_advance(ax, s_spindle_delta)) {
+    if (!els_engine_axis_advance(ax, delta)) {
         return too_fast ? ELS_FAULT_RATE_EXCEEDED : ELS_FAULT_BACKLOG;
     }
     if (ax->backlog == 0) return ELS_FAULT_NONE;
@@ -202,6 +204,7 @@ static bool slave_axis(stepper_axis_t axis, int64_t num, int64_t den) {
                                                        : cfg->x_backlog_threshold))) {
         return false;
     }
+    s_slave[axis].reverse = false;
     s_slave[axis].dir    = 0;
     s_slave[axis].dir_us = time_us_32();
     stepper_enable(axis, true);
@@ -310,6 +313,7 @@ static void __not_in_flash_func(process_command)(uint32_t word) {
             enter_fault(ELS_FAULT_BAD_RATIO);
             break;
         }
+        s_slave[AXIS_Z].reverse = (payload & ARM_LEFT_HAND) == 0;   // toward the chuck
         s_behind = 0;
 
         uint32_t offset_pulses = (uint32_t)(s_start_idx *
