@@ -5,6 +5,7 @@
 // Multicore FIFO stubs (extern-declared in pico/multicore.h)
 bool     multicore_fifo_rvalid(void)          { return false; }
 uint32_t multicore_fifo_pop_blocking(void)    { return 0; }
+void     multicore_fifo_push_blocking(uint32_t d) { (void)d; }
 
 int32_t  spindle_update(void)                 { return 0; }
 int32_t  spindle_read_count(void)             { return 0; }

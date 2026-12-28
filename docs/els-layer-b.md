@@ -453,12 +453,12 @@ typedef enum {
     CMD_ARM_THREADING     = 0x01,  // payload: index into thread table (uint8)
     CMD_START_FEED        = 0x02,  // payload: feed rate (uint16 in µm/rev)
     CMD_START_TAPER       = 0x03,  // payload: (none; ratios set separately)
-    CMD_JOG_START         = 0x04,  // payload: axis[7:4] | direction[3:0]
+    CMD_JOG_START         = 0x04,  // payload: duration_ms[23:8] | axis[7:4] | forward[0]
     CMD_JOG_STOP          = 0x05,
     CMD_INDEX_TO          = 0x06,  // payload: target angle (uint16, 0.1° units)
     CMD_DISARM            = 0x07,  // ARMED → IDLE
     CMD_DISENGAGE         = 0x08,  // any ENGAGED → IDLE
-    CMD_FEED_HOLD         = 0x09,  // THREADING_ENGAGED → THREADING_HOLD
+    CMD_FEED_HOLD         = 0x09,  // Stops any motion: threading/feed → hold, jog/index → stop, armed → IDLE
     CMD_RESUME            = 0x0A,  // THREADING_HOLD → THREADING_ENGAGED
     CMD_RESET_FAULT       = 0x0B,  // FAULT → IDLE (only allowed transition out of FAULT)
     CMD_SET_RATIO         = 0x0C,  // two-word command: [opcode] [num<<32|den — second word]
@@ -557,8 +557,9 @@ bool els_start_feed(uint32_t feed_um_per_rev, uint8_t axes);
 bool els_start_taper(int64_t z_ratio_num, int64_t z_ratio_den,
                      int64_t x_ratio_num, int64_t x_ratio_den);
 
-// Jog one axis. direction: +1 or -1. Returns false if already in a slaved mode.
-bool els_jog_start(stepper_axis_t axis, int8_t direction);
+// Jog one axis for up to duration_ms. direction: +1 or -1. Repeat the call to keep
+// moving; a jog that is not renewed ramps down and stops.
+bool els_jog_start(stepper_axis_t axis, int8_t direction, uint32_t duration_ms);
 void els_jog_stop(stepper_axis_t axis);
 
 // Index C-axis to absolute angle. angle_tenths: 0.1° units (0–3599).
@@ -765,12 +766,12 @@ New JSON commands in rx parser:
 | `"arm"` | `pitch`, `starts`, `start_index` | `els_arm_threading` |
 | `"feed"` | `rate_um_rev`, `axes` | `els_start_feed` |
 | `"taper"` | `z_num`, `z_den`, `x_num`, `x_den` | `els_start_taper` |
-| `"jog"` | `axis`, `dir` | `els_jog_start` |
+| `"jog"` | `axis`, `dir`, `ms` (default 250, max 5000) | `els_jog_start` |
 | `"jog_stop"` | `axis` | `els_jog_stop` |
 | `"index"` | `angle_tenths` | `els_index_to` |
 | `"disengage"` | — | `els_disengage` |
 | `"feed_hold"` | — | `els_feed_hold` |
-| `"resume"` | — | `els_resume` |
+| `"resume"` | — | `els_resume` (a thread waits for the spindle angle where the hold began) |
 | `"reset_fault"` | — | `els_reset_fault` |
 
 ---

@@ -106,10 +106,13 @@ bool els_start_feed(uint32_t feed_um_per_rev, uint8_t axes) {
     return els_fsm_get_state() != ELS_STATE_FAULT;
 }
 
-bool els_jog_start(stepper_axis_t axis, int8_t direction) {
-    uint32_t payload = ((uint32_t)(axis & 0x03) << 4) | (direction > 0 ? 1u : 0u);
+bool els_jog_start(stepper_axis_t axis, int8_t direction, uint32_t duration_ms) {
+    if ((uint32_t)axis >= AXIS_COUNT || direction == 0) return false;
+    if (duration_ms > ELS_JOG_MAX_MS) duration_ms = ELS_JOG_MAX_MS;
+    bool forward = direction > 0;
+    uint32_t payload = (duration_ms << 8) | ((uint32_t)axis << 4) | (forward ? 1u : 0u);
     els_fsm_event(CMD_JOG_START, payload);
-    return els_fsm_get_state() != ELS_STATE_FAULT;
+    return els_fsm_jogging(axis, forward);
 }
 
 void els_jog_stop(stepper_axis_t axis) {
@@ -125,6 +128,19 @@ bool els_index_to(uint16_t angle_tenths) {
 bool els_reset_fault(void) {
     els_fsm_event(CMD_RESET_FAULT, 0);
     return els_fsm_get_state() != ELS_STATE_FAULT;
+}
+
+void els_button_engage(void) {
+    if (els_fsm_get_state() == ELS_STATE_IDLE) els_engage();
+    else els_disengage();
+}
+
+void els_button_feed_hold(void) {
+    els_state_t st = els_fsm_get_state();
+    bool held = (st == ELS_STATE_THREADING_HOLD && !els_fsm_resume_pending()) ||
+                st == ELS_STATE_FEED_HOLD;
+    if (held) els_resume();
+    else els_feed_hold();
 }
 
 const els_status_t *els_status_read(void) {

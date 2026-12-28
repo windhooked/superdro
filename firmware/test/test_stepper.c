@@ -132,12 +132,28 @@ TEST(test_stop_clears) {
 
     stepper_push_step(1000);
     stepper_push_step(2000);
-    // stepper_init pushes one pulse-width word per axis; +2 steps = 3 total for Z SM
-    assert(_mock_tx_fifo_count[0] == 3);
+    // The pulse-width word pushed by stepper_init has already been pulled
+    assert(_mock_tx_fifo_count[0] == 2);
+    assert(!stepper_queue_empty(AXIS_Z));
 
     stepper_stop(AXIS_Z);
-    // stop clears FIFO then reinjects pulse-width constant → 1 word remains
-    assert(_mock_tx_fifo_count[0] == 1);
+    assert(_mock_tx_fifo_count[0] == 0);
+    assert(stepper_queue_empty(AXIS_Z));
+}
+
+TEST(test_push_period_allows_for_pulse) {
+    reset_mocks();
+    config_load();
+    stepper_init();
+
+    // PIO adds 315 cycles per step on Z/X (2.5 us pulse) and 628 on C (5 us)
+    assert(stepper_push_period(AXIS_Z, 15000));
+    assert(_mock_tx_fifo_data[0][_mock_tx_fifo_count[0] - 1] == 15000 - 315);
+    assert(stepper_push_period(AXIS_C, 15000));
+    assert(_mock_tx_fifo_data[2][_mock_tx_fifo_count[2] - 1] == 15000 - 628);
+    // Shorter than the pulse itself: as fast as possible, no wrap-around
+    assert(stepper_push_period(AXIS_Z, 100));
+    assert(_mock_tx_fifo_data[0][_mock_tx_fifo_count[0] - 1] == 0);
 }
 
 TEST(test_zero_position) {
@@ -204,12 +220,13 @@ TEST(test_fifo_free_count) {
     config_load();
     stepper_init();
 
-    // init_axis pushes one pulse-width word; FIFO depth 4 → 3 free
+    // FIFO depth 4; the pulse-width word from init has already been pulled
+    assert(stepper_fifo_free(AXIS_Z) == 4);
+
+    stepper_push_step(1000);
     assert(stepper_fifo_free(AXIS_Z) == 3);
 
     stepper_push_step(1000);
-    assert(stepper_fifo_free(AXIS_Z) == 2);
-
     stepper_push_step(1000);
     stepper_push_step(1000);
     assert(stepper_fifo_free(AXIS_Z) == 0);
@@ -226,6 +243,7 @@ int main(void) {
     RUN(test_direction_change);
     RUN(test_fifo_full_rejects);
     RUN(test_stop_clears);
+    RUN(test_push_period_allows_for_pulse);
     RUN(test_zero_position);
     RUN(test_set_position);
     RUN(test_delay_60khz);

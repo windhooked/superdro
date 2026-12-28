@@ -5,7 +5,8 @@
 static machine_state_t machine_state(els_state_t st) {
     switch (st) {
         case ELS_STATE_THREADING_ENGAGED: return STATE_THREADING;
-        case ELS_STATE_THREADING_HOLD:    return STATE_FEED_HOLD;
+        case ELS_STATE_THREADING_HOLD:
+        case ELS_STATE_FEED_HOLD:         return STATE_FEED_HOLD;
         case ELS_STATE_JOG:               return STATE_JOGGING;
         case ELS_STATE_FAULT:             return STATE_ALARM;
         default:                          return STATE_IDLE;
@@ -18,7 +19,8 @@ void status_build(status_snapshot_t *out, const els_status_t *els) {
         .z_pos_mm      = z_axis_read().position_mm,
         .rpm           = els->spindle_rpm,
         .state         = els->estop ? STATE_ALARM : machine_state(els->state),
-        .feed_hold     = (els->state == ELS_STATE_THREADING_HOLD),
+        .feed_hold     = (els->state == ELS_STATE_THREADING_HOLD ||
+                          els->state == ELS_STATE_FEED_HOLD),
         .estop         = els->estop,
         .pitch_mm      = els_get_pitch(),
         .els_state     = els->state,

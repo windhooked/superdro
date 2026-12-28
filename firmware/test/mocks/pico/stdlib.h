@@ -63,6 +63,17 @@ typedef uint64_t absolute_time_t;
 static inline absolute_time_t get_absolute_time(void) { return _mock_time_us; }
 static inline uint32_t to_ms_since_boot(absolute_time_t t) { return (uint32_t)(t / 1000); }
 
+// Which core the code under test believes it is on
+extern uint _mock_core_num;
+static inline uint get_core_num(void) { return _mock_core_num; }
+
+// Called while firmware busy-waits; lets a test run "the other core"
+extern void (*_mock_busy_wait_hook)(void);
+static inline void tight_loop_contents(void) {
+    if (_mock_busy_wait_hook) _mock_busy_wait_hook();
+    else _mock_time_us++;
+}
+
 // Error codes
 #define PICO_ERROR_TIMEOUT (-1)
 // Serial input: point at a string to have it read one character at a time

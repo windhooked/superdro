@@ -88,6 +88,19 @@ bool __not_in_flash_func(stepper_push)(stepper_axis_t axis, uint32_t delay_cycle
     return true;
 }
 
+// Pulse (Y + 2 cycles) plus the remaining 3 cycles of the PIO loop
+#define STEP_FIXED_CYCLES(pulse_us) ((uint32_t)((pulse_us) * (SYS_HZ / 1000000u)) + 3u)
+
+bool __not_in_flash_func(stepper_push_period)(stepper_axis_t axis, uint32_t period_cycles) {
+    uint32_t fixed = (axis == AXIS_C) ? STEP_FIXED_CYCLES(C_PULSE_WIDTH_US)
+                                      : STEP_FIXED_CYCLES(STEPPER_PULSE_WIDTH_US);
+    return stepper_push(axis, period_cycles > fixed ? period_cycles - fixed : 0u);
+}
+
+bool __not_in_flash_func(stepper_queue_empty)(stepper_axis_t axis) {
+    return pio_sm_get_tx_fifo_level(STEPPER_PIO, g_axes[axis].sm) == 0;
+}
+
 unsigned int __not_in_flash_func(stepper_fifo_free)(stepper_axis_t axis) {
     return STEPPER_FIFO_DEPTH
         - pio_sm_get_tx_fifo_level(STEPPER_PIO, g_axes[axis].sm);

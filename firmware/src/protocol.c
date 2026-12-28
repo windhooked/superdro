@@ -68,6 +68,22 @@ static bool json_get_int(const char *json, const char *key, int32_t *out) {
     return true;
 }
 
+// Axis as a number (0=Z, 1=X, 2=C) or a letter. False if missing or unknown.
+static bool json_get_axis(const char *json, stepper_axis_t *out) {
+    char name[4];
+    int32_t n;
+    if (json_get_string(json, "axis", name, sizeof(name))) {
+        if      (strcmp(name, "z") == 0) *out = AXIS_Z;
+        else if (strcmp(name, "x") == 0) *out = AXIS_X;
+        else if (strcmp(name, "c") == 0) *out = AXIS_C;
+        else return false;
+        return true;
+    }
+    if (!json_get_int(json, "axis", &n) || n < 0 || n >= AXIS_COUNT) return false;
+    *out = (stepper_axis_t)n;
+    return true;
+}
+
 // ---- ELS state/fault → string ----
 
 static const char *els_state_str(els_state_t st) {
@@ -81,6 +97,7 @@ static const char *els_state_str(els_state_t st) {
         case ELS_STATE_TAPER_ENGAGED:      return "taper_engaged";
         case ELS_STATE_INDEXING:           return "indexing";
         case ELS_STATE_FAULT:              return "fault";
+        case ELS_STATE_FEED_HOLD:          return "feed_hold";
         default:                           return "unknown";
     }
 }
@@ -346,12 +363,21 @@ static void handle_command(const char *json) {
             protocol_send_ack("feed", false, "feed failed");
         }
 
-    // jog: {"cmd":"jog","axis":0,"dir":1}  axis: 0=Z, 1=X, 2=C
+    // jog: {"cmd":"jog","axis":0,"dir":1,"ms":250}  axis: 0=Z, 1=X, 2=C
+    // Stops by itself after "ms" (default 250); repeat the command to keep moving.
     } else if (strcmp(cmd, "jog") == 0) {
-        int32_t axis = 0, dir = 1;
-        json_get_int(json, "axis", &axis);
-        json_get_int(json, "dir", &dir);
-        if (els_jog_start((stepper_axis_t)axis, (int8_t)dir)) {
+        stepper_axis_t axis;
+        int32_t dir = 0, ms = ELS_JOG_DEFAULT_MS;
+        if (!json_get_axis(json, &axis)) {
+            protocol_send_ack("jog", false, "missing or unknown axis");
+            return;
+        }
+        if (!json_get_int(json, "dir", &dir) || dir == 0) {
+            protocol_send_ack("jog", false, "missing dir");
+            return;
+        }
+        json_get_int(json, "ms", &ms);
+        if (els_jog_start(axis, dir > 0 ? 1 : -1, ms > 0 ? (uint32_t)ms : 0u)) {
             protocol_send_ack("jog", true, NULL);
         } else {
             protocol_send_ack("jog", false, "jog failed");

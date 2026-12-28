@@ -46,6 +46,7 @@ type Manager struct {
 	simRetractMode string
 	simPass        int
 	simEngaged     bool
+	simHeld        bool // feed hold while engaged
 	simSchedule    []simPassEntry
 	simTotalPasses int
 	simTargetDepth float64
@@ -329,6 +330,7 @@ func (m *Manager) runSimulated(ctx context.Context) {
 
 				m.mu.Lock()
 				engaged := m.simEngaged
+				held := m.simHeld
 				pitch := m.simPitch
 				dir := m.simDir
 				retract := m.simRetractMode
@@ -338,7 +340,9 @@ func (m *Manager) runSimulated(ctx context.Context) {
 				m.mu.Unlock()
 
 				state := "idle"
-				if engaged {
+				if engaged && held {
+					state = "feed_hold"
+				} else if engaged {
 					state = "threading"
 					passTimer += 0.02
 					if passTimer >= 5.0 {
@@ -372,7 +376,7 @@ func (m *Manager) runSimulated(ctx context.Context) {
 					},
 					"rpm":   math.Max(0, 800.0+200.0*math.Sin(t*0.1)+50.0*rand.Float64()),
 					"state": state,
-					"fh":    false,
+					"fh":    engaged && held,
 				}
 				if engaged {
 					status["pitch"] = pitch
@@ -544,6 +548,7 @@ func (m *Manager) handleSimCommand(cmd json.RawMessage) {
 	case "disengage":
 		m.mu.Lock()
 		m.simEngaged = false
+		m.simHeld = false
 		m.simPass = 0
 		m.simSchedule = nil
 		m.simTotalPasses = 0
@@ -553,9 +558,12 @@ func (m *Manager) handleSimCommand(cmd json.RawMessage) {
 			"ack": "disengage",
 			"ok":  true,
 		})
-	case "feed_hold":
+	case "feed_hold", "resume":
+		m.mu.Lock()
+		m.simHeld = m.simEngaged && parsed.Cmd == "feed_hold"
+		m.mu.Unlock()
 		ack, _ = json.Marshal(map[string]interface{}{
-			"ack": "feed_hold",
+			"ack": parsed.Cmd,
 			"ok":  true,
 		})
 	default:

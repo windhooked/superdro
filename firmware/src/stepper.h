@@ -23,6 +23,16 @@ void stepper_set_dir(stepper_axis_t axis, bool forward);
 // Core 0. __not_in_flash_func.
 bool stepper_push(stepper_axis_t axis, uint32_t delay_cycles);
 
+// Queue one step lasting `period_cycles` in total, i.e. including the step pulse
+// and the PIO overhead that stepper_push() adds on top of its delay.
+// Returns false if the FIFO is full.
+// Core 0. __not_in_flash_func.
+bool stepper_push_period(stepper_axis_t axis, uint32_t period_cycles);
+
+// True when no steps are waiting. The last one may still be in progress.
+// Core 0. __not_in_flash_func.
+bool stepper_queue_empty(stepper_axis_t axis);
+
 // Free TX FIFO slots for the given axis (0–4).
 // Core 0. __not_in_flash_func.
 unsigned int stepper_fifo_free(stepper_axis_t axis);

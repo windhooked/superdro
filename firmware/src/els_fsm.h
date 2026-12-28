@@ -9,12 +9,13 @@ typedef enum {
     ELS_STATE_IDLE              = 0,
     ELS_STATE_THREADING_ARMED   = 1,
     ELS_STATE_THREADING_ENGAGED = 2,
-    ELS_STATE_THREADING_HOLD    = 3,
+    ELS_STATE_THREADING_HOLD    = 3,   // also while waiting for the spindle angle to resume
     ELS_STATE_FEED_ENGAGED      = 4,
     ELS_STATE_JOG               = 5,
     ELS_STATE_TAPER_ENGAGED     = 6,
     ELS_STATE_INDEXING          = 7,
     ELS_STATE_FAULT             = 8,
+    ELS_STATE_FEED_HOLD         = 9,   // feed or taper stopped by feed hold
 } els_state_t;
 
 typedef enum {
@@ -35,7 +36,7 @@ typedef enum {
     CMD_ARM_THREADING = 0x01, // payload: thread_table index (uint8)
     CMD_START_FEED    = 0x02, // payload: feed_um_rev[23:8] | axes[7:0]
     CMD_START_TAPER   = 0x03, // payload: (ratios pre-set via CMD_SET_RATIO)
-    CMD_JOG_START     = 0x04, // payload: axis[5:4] | direction_bit[0]
+    CMD_JOG_START     = 0x04, // payload: duration_ms[23:8] | axis[7:4] | forward[0]
     CMD_JOG_STOP      = 0x05,
     CMD_INDEX_TO      = 0x06, // payload: angle_tenths (0–3599)
     CMD_DISARM        = 0x07,
@@ -66,12 +67,19 @@ void els_fsm_init(void);
 // Advance FSM by one tick. Core 0 hot loop. __not_in_flash_func.
 void els_fsm_step(void);
 
-// Inject event from physical button edge-detect (synchronous, Core 0).
-// __not_in_flash_func.
+// Run a command and return once it has taken effect. Commands always execute on
+// Core 0: called there (buttons) they run at once; called from Core 1 (protocol)
+// they are queued for the next els_fsm_step(). __not_in_flash_func.
 void els_fsm_event(els_cmd_opcode_t cmd, uint32_t payload);
 
 els_state_t      els_fsm_get_state(void);
 els_fault_code_t els_fsm_get_fault(void);
+
+// True while the axis is jogging in this direction and has not begun to stop.
+bool             els_fsm_jogging(stepper_axis_t axis, bool forward);
+
+// True when a thread is held and waiting for the spindle angle to resume.
+bool             els_fsm_resume_pending(void);
 
 // Publish status snapshot (double-buffer swap). Core 0. __not_in_flash_func.
 void els_fsm_publish_status(float spindle_rpm);

@@ -88,6 +88,8 @@ See `docs/els-bring-up.md` for the full step-by-step procedure. This section is 
 
 ### Step 4 — Feed hold / resume
 - [ ] `els_feed_hold()` while threading → state = THREADING_HOLD, Z stops
+- [ ] `els_feed_hold()` while feeding → state = FEED_HOLD, Z stops; resume continues
+- [ ] Threading resume waits for the spindle, then follows the same groove (scribe pass)
 - [ ] `els_resume()` → state = THREADING_ENGAGED, Z resumes in sync
 
 ### Step 5 — Multi-start threads (2-start M3×1)
@@ -101,6 +103,8 @@ See `docs/els-bring-up.md` for the full step-by-step procedure. This section is 
 ### Step 7 — Jog
 - [ ] `CMD_JOG_START` / `CMD_JOG_STOP` on Z: smooth accel/decel ramp
 - [ ] No step pulses after `CMD_JOG_STOP` completes
+- [ ] Jog stops by itself when the command is not repeated
+- [ ] Feed hold, disengage and unplugging USB each ramp a jog down to a stop
 
 ### Step 8 — E-stop
 - [ ] Trigger E-stop during threading → state = FAULT, Z stops immediately

@@ -1,6 +1,7 @@
 #include "els_fsm.h"
 #include "els_engine.h"
 #include "els_ramp.h"
+#include "jog_ramp.h"
 #include "spindle.h"
 #include "stepper.h"
 #include "safety.h"
@@ -33,6 +34,20 @@ static uint8_t  s_feed_axes   = 0; // bitmask: bit0=Z, bit1=X
 
 // Jog config
 static stepper_axis_t s_jog_axis = AXIS_Z;
+static bool       s_jog_forward   = true;
+static jog_ramp_t s_jog_ramp;
+static uint32_t   s_jog_deadline_us = 0;   // stop unless the jog is renewed by then
+static uint32_t   s_jog_last_us     = 0;   // when the queue was last seen non-empty
+static uint32_t   s_jog_period_us   = 0;   // period of the last queued step
+
+// Feed hold
+static els_state_t s_held_state = ELS_STATE_FEED_ENGAGED;  // state to resume to
+static int32_t     s_hold_phase = 0;       // spindle counts since the hold, mod one rev
+static bool        s_resume_pending = false;
+
+// Commands completed by Core 0, so Core 1 can wait for its own
+static volatile uint32_t s_cmds_done = 0;
+#define CMD_TIMEOUT_US 50000u
 
 // Indexing config
 static int32_t s_index_target = 0;
@@ -74,6 +89,63 @@ static bool __not_in_flash_func(advance_axis)(stepper_axis_t ax_id) {
     uint32_t eff = els_ramp_floor(rmp, ax->predicted_delay);
     int32_t pushed = els_engine_axis_flush(ax, eff, stepper_fifo_free(ax_id));
     return pushed >= 0;  // -1 = soft limit fault
+}
+
+// Constant-acceleration limits for a jog, in steps/s and steps/s^2.
+// There are no X settings for these, so X uses the Z speed and acceleration.
+static bool jog_limits(stepper_axis_t axis, float *rate, float *accel) {
+    const machine_config_t *cfg = config_get_all();
+    if (axis == AXIS_C) {
+        *rate  = (float)cfg->c_max_step_rate;
+        *accel = *rate;                         // full speed in one second
+    } else {
+        float per_mm = (axis == AXIS_Z) ? cfg->z_steps_per_mm : cfg->x_steps_per_mm;
+        float cap    = (float)((axis == AXIS_Z) ? cfg->z_max_step_rate : cfg->x_max_step_rate);
+        *rate  = cfg->z_max_speed_mm_s * per_mm;
+        *accel = cfg->z_accel_mm_s2 * per_mm;
+        if (*rate > cap) *rate = cap;
+    }
+    return *rate > 0.0f && *accel > 0.0f;
+}
+
+static void __not_in_flash_func(jog_step)(void) {
+    uint32_t now = time_us_32();
+    if ((int32_t)(now - s_jog_deadline_us) >= 0) {
+        jog_ramp_stop(&s_jog_ramp);
+    }
+
+    while (stepper_fifo_free(s_jog_axis) > 0) {
+        uint32_t period = jog_ramp_next(&s_jog_ramp);
+        if (period == 0) break;
+        stepper_push_period(s_jog_axis, period);
+        s_engine[s_jog_axis].position += s_jog_forward ? 1 : -1;
+        s_jog_period_us = period / 125u;
+    }
+
+    if (!stepper_queue_empty(s_jog_axis)) {
+        s_jog_last_us = now;
+    } else if (s_jog_ramp.phase == JOG_RAMP_IDLE &&
+               now - s_jog_last_us > s_jog_period_us) {
+        // Every queued step has been made: safe to release the drive
+        stepper_enable(s_jog_axis, false);
+        s_state = ELS_STATE_IDLE;
+    }
+}
+
+// Count spindle movement during a hold. Once a resume is requested, carry on when
+// the spindle is back at the angle where the hold began: the axis has not moved
+// and is then a whole number of leads behind, so the tool meets the same groove.
+static bool __not_in_flash_func(thread_resume_ready)(void) {
+    int32_t rev = (int32_t)config_get_all()->spindle_counts_per_rev;
+    if (rev <= 0) return false;
+    s_hold_phase += s_spindle_delta;
+    bool passed = s_hold_phase >= rev;
+    while (s_hold_phase >= rev) s_hold_phase -= rev;
+    while (s_hold_phase < 0)    s_hold_phase += rev;
+    if (!passed || !s_resume_pending) return false;
+
+    s_spindle_delta = s_hold_phase;   // counts since passing the hold angle
+    return true;
 }
 
 static void __not_in_flash_func(process_command)(uint32_t word) {
@@ -152,19 +224,32 @@ static void __not_in_flash_func(process_command)(uint32_t word) {
         break;
     }
     case CMD_JOG_START: {
-        if (s_state != ELS_STATE_IDLE) break;
-        s_jog_axis      = (stepper_axis_t)((payload >> 4) & 0x03);
-        bool dir        = (payload & 0x01) != 0;
-        stepper_enable(s_jog_axis, true);
-        stepper_set_dir(s_jog_axis, dir);
-        els_ramp_engage(&s_ramp[s_jog_axis]);
+        stepper_axis_t axis = (stepper_axis_t)((payload >> 4) & 0x0F);
+        bool     fwd   = (payload & 0x01) != 0;
+        uint32_t until = time_us_32() + ((payload >> 8) & 0xFFFFu) * 1000u;
+
+        if (els_fsm_jogging(axis, fwd)) {
+            s_jog_deadline_us = until;   // renewed: keep going
+            break;
+        }
+        float rate, accel;
+        if (s_state != ELS_STATE_IDLE || axis >= AXIS_COUNT) break;
+        if (!stepper_queue_empty(axis)) break;   // earlier steps still going out
+        if (!jog_limits(axis, &rate, &accel)) break;
+        if (!jog_ramp_start(&s_jog_ramp, rate, accel)) break;
+
+        s_jog_axis        = axis;
+        s_jog_forward     = fwd;
+        s_jog_deadline_us = until;
+        s_jog_last_us     = time_us_32();
+        s_jog_period_us   = 0;
+        stepper_enable(axis, true);
+        stepper_set_dir(axis, fwd);
         s_state = ELS_STATE_JOG;
         break;
     }
     case CMD_JOG_STOP:
-        if (s_state == ELS_STATE_JOG) {
-            els_ramp_disengage(&s_ramp[s_jog_axis]);
-        }
+        if (s_state == ELS_STATE_JOG) jog_ramp_stop(&s_jog_ramp);
         break;
 
     case CMD_INDEX_TO: {
@@ -189,10 +274,15 @@ static void __not_in_flash_func(process_command)(uint32_t word) {
         break;
 
     case CMD_DISENGAGE:
-        if (s_state == ELS_STATE_THREADING_ARMED   ||
+        if (s_state == ELS_STATE_JOG) {
+            jog_ramp_stop(&s_jog_ramp);
+        } else if (s_state == ELS_STATE_INDEXING) {
+            s_state = ELS_STATE_IDLE;
+        } else if (s_state == ELS_STATE_THREADING_ARMED   ||
             s_state == ELS_STATE_THREADING_ENGAGED ||
             s_state == ELS_STATE_THREADING_HOLD    ||
             s_state == ELS_STATE_FEED_ENGAGED      ||
+            s_state == ELS_STATE_FEED_HOLD         ||
             s_state == ELS_STATE_TAPER_ENGAGED) {
             els_ramp_disengage(&s_ramp[AXIS_Z]);
             els_ramp_disengage(&s_ramp[AXIS_X]);
@@ -205,17 +295,42 @@ static void __not_in_flash_func(process_command)(uint32_t word) {
         break;
 
     case CMD_FEED_HOLD:
-        if (s_state == ELS_STATE_THREADING_ENGAGED) {
-            stepper_stop(AXIS_Z);
+        // Stops every kind of motion. Slaved axes just get no new steps: the few
+        // already queued finish, so the step count stays true.
+        switch (s_state) {
+        case ELS_STATE_THREADING_ENGAGED:
+            s_hold_phase = 0;
+            s_resume_pending = false;
             s_state = ELS_STATE_THREADING_HOLD;
+            break;
+        case ELS_STATE_THREADING_HOLD:
+            s_resume_pending = false;
+            break;
+        case ELS_STATE_FEED_ENGAGED:
+        case ELS_STATE_TAPER_ENGAGED:
+            s_held_state = s_state;
+            s_state = ELS_STATE_FEED_HOLD;
+            break;
+        case ELS_STATE_THREADING_ARMED:
+            // Not cutting yet, but would start by itself at the next index
+            process_command((uint32_t)CMD_DISARM << 24);
+            break;
+        case ELS_STATE_JOG:
+        case ELS_STATE_INDEXING:
+            process_command((uint32_t)CMD_DISENGAGE << 24);
+            break;
+        default:
+            break;
         }
         break;
 
     case CMD_RESUME:
         if (s_state == ELS_STATE_THREADING_HOLD) {
-            els_engine_axis_reset(&s_engine[AXIS_Z]);
+            s_resume_pending = true;   // see thread_resume_ready()
+        } else if (s_state == ELS_STATE_FEED_HOLD) {
             els_ramp_engage(&s_ramp[AXIS_Z]);
-            s_state = ELS_STATE_THREADING_ENGAGED;
+            els_ramp_engage(&s_ramp[AXIS_X]);
+            s_state = s_held_state;
         }
         break;
 
@@ -239,6 +354,9 @@ void els_fsm_init(void) {
 
     s_state = ELS_STATE_IDLE;
     s_fault = ELS_FAULT_NONE;
+    s_resume_pending = false;
+    s_jog_ramp.phase = JOG_RAMP_IDLE;
+    memset(s_engine, 0, sizeof(s_engine));
 
     for (int i = 0; i < AXIS_COUNT; i++) {
         uint32_t min_d, max_d, delta;
@@ -268,6 +386,7 @@ void __not_in_flash_func(els_fsm_step)(void) {
     // Poll inter-core FIFO for commands from Core 1
     while (multicore_fifo_rvalid()) {
         process_command(multicore_fifo_pop_blocking());
+        s_cmds_done++;
     }
 
     // E-stop guard (any state, including IDLE, so that motion commands are
@@ -312,6 +431,18 @@ void __not_in_flash_func(els_fsm_step)(void) {
 
     case ELS_STATE_THREADING_HOLD:
         // Hold: no steps, spindle may be running
+        if (!thread_resume_ready()) break;
+        s_resume_pending = false;
+        spindle_index_latch_clear();   // drop index faults from before the resume
+        els_ramp_engage(&s_ramp[AXIS_Z]);
+        s_state = ELS_STATE_THREADING_ENGAGED;
+        if (!advance_axis(AXIS_Z)) {
+            enter_fault(els_engine_axis_backlog_fault(&s_engine[AXIS_Z])
+                        ? ELS_FAULT_BACKLOG : ELS_FAULT_SOFT_LIMIT);
+        }
+        break;
+
+    case ELS_STATE_FEED_HOLD:
         break;
 
     case ELS_STATE_FEED_ENGAGED:
@@ -338,18 +469,9 @@ void __not_in_flash_func(els_fsm_step)(void) {
         }
         break;
 
-    case ELS_STATE_JOG: {
-        uint32_t delay = els_ramp_step(&s_ramp[s_jog_axis]);
-        if (delay == UINT32_MAX) {
-            // Ramp finished decelerating
-            stepper_stop(s_jog_axis);
-            stepper_enable(s_jog_axis, false);
-            s_state = ELS_STATE_IDLE;
-        } else {
-            stepper_push(s_jog_axis, delay);
-        }
+    case ELS_STATE_JOG:
+        jog_step();
         break;
-    }
 
     case ELS_STATE_INDEXING: {
         if (spindle_index_fault()) {
@@ -382,7 +504,25 @@ void __not_in_flash_func(els_fsm_step)(void) {
 
 void __not_in_flash_func(els_fsm_event)(els_cmd_opcode_t cmd, uint32_t payload) {
     uint32_t word = ((uint32_t)cmd << 24) | (payload & 0x00FFFFFFu);
-    process_command(word);
+    if (get_core_num() == 0) {
+        process_command(word);
+        return;
+    }
+    uint32_t before = s_cmds_done;
+    uint32_t start  = time_us_32();
+    multicore_fifo_push_blocking(word);
+    while (s_cmds_done == before && time_us_32() - start < CMD_TIMEOUT_US) {
+        tight_loop_contents();
+    }
+}
+
+bool __not_in_flash_func(els_fsm_jogging)(stepper_axis_t axis, bool forward) {
+    return s_state == ELS_STATE_JOG && s_jog_axis == axis &&
+           s_jog_forward == forward && !jog_ramp_stopping(&s_jog_ramp);
+}
+
+bool els_fsm_resume_pending(void) {
+    return s_state == ELS_STATE_THREADING_HOLD && s_resume_pending;
 }
 
 els_state_t els_fsm_get_state(void) {

@@ -50,11 +50,12 @@ superdro/
 - [x] `src/spindle.c/.h` — spindle encoder ring buffer, index latch, multi-start offset, rate estimation
 - [x] `src/els_engine.c/.h` — Bresenham ratio engine, soft limits, backlog tracking
 - [x] `src/els_ramp.c/.h` — trapezoidal accel/decel ramp, `els_ramp_floor()` for ramp-limited step delay
-- [x] `src/els_fsm.c/.h` — FSM: IDLE / THREADING_ARMED / ENGAGED / HOLD / FEED / JOG / INDEXING / FAULT
+- [x] `src/jog_ramp.c/.h` — constant-acceleration profile for jogging (`z_max_speed_mm_s`, `z_accel_mm_s2`)
+- [x] `src/els_fsm.c/.h` — FSM: IDLE / THREADING_ARMED / ENGAGED / HOLD / FEED / FEED_HOLD / JOG / INDEXING / FAULT
 - [x] `src/els.c/.h` — shim API: `els_set_pitch`, `els_engage`, `els_disengage`, `els_feed_hold`, `els_resume`
 - [x] `src/config.c` — flash buffer enlarged to sector size; `config_get_mutable()` for dynamic thread table
 - [x] `src/stepper.c/.h` — multi-axis refactor (Z/X/C), PIO Z stepper driver
-- [x] `firmware/test/` — full unit test suite (14 targets), host-compiled with mocked Pico SDK
+- [x] `firmware/test/` — full unit test suite (15 targets), host-compiled with mocked Pico SDK
 - [ ] `src/protocol.c` — new JSON command parsers (arm, feed, jog, disengage, feed_hold, resume, reset_fault) + new status fields
 - [ ] Hardware bring-up (see `docs/els-bring-up.md`)
 

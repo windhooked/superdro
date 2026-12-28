@@ -261,7 +261,10 @@ function handleStatus(msg) {
     // Derive ELS state from machine state
     if (state.machineState === 'threading') {
         state.elsEngaged = true;
-        state.elsState = state.feedHold ? 'HOLDING' : 'ENGAGED';
+        state.elsState = 'ENGAGED';
+    } else if (state.machineState === 'feed_hold') {
+        state.elsEngaged = true;
+        state.elsState = 'HOLDING';
     } else if (state.machineState === 'alarm') {
         state.elsState = 'ALARM';
         state.elsEngaged = false;
@@ -978,7 +981,7 @@ function elsDisengage() {
 }
 
 function elsFeedHold() {
-    sendCommand({ cmd: 'feed_hold' });
+    sendCommand({ cmd: state.elsState === 'HOLDING' ? 'resume' : 'feed_hold' });
 }
 
 function renderElsTab() {
@@ -1090,6 +1093,9 @@ function updateELSDisplay() {
     }
 
     highlightCurrentPass();
+
+    const holdBtn = document.getElementById('els-hold-btn');
+    if (holdBtn) holdBtn.textContent = state.elsState === 'HOLDING' ? 'RESUME' : 'FEED HOLD';
 
     // Update engage/disengage button to reflect current state
     const engageBtn = document.getElementById('els-engage-btn');

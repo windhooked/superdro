@@ -55,7 +55,7 @@ cd firmware/test
 make test
 ```
 
-**Pass criteria:** All 14 test suites exit 0:
+**Pass criteria:** All 15 test suites exit 0:
 - `test_bresenham`: zero drift at 50+ ratios over 1M edges
 - `test_ramp`: trapezoidal profile, idle after disengage
 - `test_ratio`: GCD reduction, invalid ratio rejection, PPR divisibility
@@ -106,12 +106,15 @@ make test
 **Setup:** Same Z stepper. LA on GP8.
 
 **Procedure:**
-1. Send `{"cmd":"jog", "axis":0, "dir":1}` — Z jog forward.
-2. After 2 seconds, send `{"cmd":"jog_stop"}`.
-3. Observe LA capture of step-pulse train.
+1. Set a low speed first: `{"cmd":"config_set", "key":"z_max_speed_mm_s", "value":5}`.
+2. Send `{"cmd":"jog", "axis":0, "dir":1, "ms":2000}` — Z jogs forward and stops by itself after 2 seconds.
+3. Send it again, then `{"cmd":"jog_stop"}` before the 2 seconds are up. Repeat with `feed_hold`.
+4. Send it again and unplug the USB cable.
+5. Observe LA capture of step-pulse train.
 
 **Pass criteria:**
-- LA shows clear trapezoidal profile: accel ramp up, plateau, decel ramp down, full stop.
+- LA shows clear trapezoidal profile: accel ramp up, plateau, decel ramp down, full stop, in all four cases.
+- Plateau rate = `z_max_speed_mm_s` × `z_steps_per_mm`.
 - No step pulses after decel completes (motor holds torque silently).
 - Final `z_backlog` = 0.
 
@@ -152,11 +155,11 @@ make test
 **Setup:** Android app or webapp connected over USB.
 
 **Procedure:**
-1. Exercise each command from the UI: arm/engage/disengage, feed-hold/resume, jog, feed mode, reset-fault.
+1. Exercise each command from the UI: arm/engage/disengage, feed-hold/resume (threading and feed), jog, feed mode, reset-fault.
 2. Observe state transitions in status JSON stream.
 
 **Pass criteria:**
-- All 10 FSM states are reachable and correctly reported in `els_state` field.
+- All FSM states are reachable and correctly reported in `els_state` field.
 - Physical buttons (GP15 engage, GP16 feed-hold) produce identical transitions to JSON commands.
 - E-stop (GP14) from any state, including idle → `ELS_FAULT_ESTOP` immediately; UI shows fault.
 

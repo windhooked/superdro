@@ -1,0 +1,449 @@
+// Motion tests for jog, feed hold and resume. The real FSM, ramp, engine and
+// protocol code runs against a simulated spindle and step generator in virtual
+// time, so speeds, distances and thread phase can be measured.
+
+#include <assert.h>
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "config.h"
+#include "els.h"
+#include "els_fsm.h"
+#include "protocol.h"
+#include "stepper.h"
+#include "pico/stdlib.h"
+#include "pico/multicore.h"
+#include "hardware/flash.h"
+
+#define TEST(name) static void name(void)
+#define RUN(name) do { printf("  " #name "..."); name(); printf(" OK\n"); } while(0)
+
+#define LOOP_US     10        // one pass of the Core 0 loop
+#define CPR         4000
+#define FIFO        4
+#define FIXED_CYC   315u      // step pulse + PIO overhead
+
+// ---- Simulated step generator ----
+
+typedef struct {
+    double   queue[FIFO];     // period of each waiting step, us
+    int      count;
+    double   busy_until;
+    bool     dir, enabled;
+    int32_t  pos;             // steps actually made
+    double   last_step, prev_step;
+    double   max_rate;        // steps/s
+    int      steps_while_disabled;
+} sim_axis_t;
+
+static sim_axis_t sim[AXIS_COUNT];
+
+static void sim_run(void) {
+    double now = (double)_mock_time_us;
+    for (int a = 0; a < AXIS_COUNT; a++) {
+        sim_axis_t *x = &sim[a];
+        while (x->count > 0 && x->busy_until <= now) {
+            double t = x->busy_until > x->last_step ? x->busy_until : now;
+            if (now - t > LOOP_US) t = now;       // generator had been idle
+            if (!x->enabled && a != AXIS_C) x->steps_while_disabled++;
+            x->pos += x->dir ? 1 : -1;
+            if (x->last_step > 0) {
+                double rate = 1e6 / (t - x->last_step);
+                if (rate > x->max_rate) x->max_rate = rate;
+            }
+            x->prev_step  = x->last_step;
+            x->last_step  = t;
+            x->busy_until = t + x->queue[0];
+            memmove(x->queue, x->queue + 1, sizeof(double) * (FIFO - 1));
+            x->count--;
+        }
+    }
+}
+
+bool stepper_push(stepper_axis_t a, uint32_t d) {
+    if (sim[a].count >= FIFO) return false;
+    sim[a].queue[sim[a].count++] = ((double)d + FIXED_CYC) / 125.0;
+    return true;
+}
+bool stepper_push_period(stepper_axis_t a, uint32_t p) {
+    return stepper_push(a, p > FIXED_CYC ? p - FIXED_CYC : 0);
+}
+bool stepper_queue_empty(stepper_axis_t a)      { return sim[a].count == 0; }
+uint stepper_fifo_free(stepper_axis_t a)        { return (uint)(FIFO - sim[a].count); }
+void stepper_stop(stepper_axis_t a)             { sim[a].count = 0; }
+void stepper_enable(stepper_axis_t a, bool e)   { sim[a].enabled = e; }
+void stepper_set_dir(stepper_axis_t a, bool f)  { sim[a].dir = f; }
+
+// ---- Simulated spindle ----
+
+static double  rpm, spindle_pos;
+static int32_t spindle_cnt;
+static double  spindle_t;
+static bool    idx_armed, idx_latched;
+
+int32_t spindle_update(void) {
+    double now = (double)_mock_time_us;
+    spindle_pos += rpm / 60e6 * CPR * (now - spindle_t);
+    spindle_t = now;
+    int32_t before = spindle_cnt;
+    spindle_cnt = (int32_t)floor(spindle_pos);
+    if (idx_armed && before / CPR != spindle_cnt / CPR) { idx_latched = true; idx_armed = false; }
+    return spindle_cnt - before;
+}
+int32_t  spindle_read_count(void)               { return spindle_cnt; }
+uint32_t spindle_read_rate_eps(void)            { return (uint32_t)(rpm / 60.0 * CPR); }
+float    spindle_read_rpm(void)                 { return (float)rpm; }
+int8_t   spindle_direction(void)                { return rpm > 0 ? 1 : 0; }
+bool     spindle_index_latched(void)            { return idx_latched; }
+void     spindle_index_latch_clear(void)        { idx_latched = false; }
+bool     spindle_index_fault(void)              { return false; }
+void     spindle_arm_start_offset(uint32_t p)   { (void)p; idx_armed = true; idx_latched = false; }
+void     spindle_init(void)                     {}
+
+// ---- Inter-core FIFO ----
+
+static uint32_t fifo_word;
+static bool     fifo_full;
+static int      fifo_pushes;
+bool     multicore_fifo_rvalid(void)            { return fifo_full; }
+uint32_t multicore_fifo_pop_blocking(void)      { fifo_full = false; return fifo_word; }
+void     multicore_fifo_push_blocking(uint32_t w) { fifo_word = w; fifo_full = true; fifo_pushes++; }
+
+// ---- Helpers ----
+
+static void tick(void) {
+    _mock_time_us += LOOP_US;
+    sim_run();
+    els_update();
+}
+static void run_ms(double ms) {
+    for (int i = 0; i < (int)(ms * 1000 / LOOP_US); i++) tick();
+}
+static void run_until_idle(void) {
+    for (int i = 0; i < 1000000 && els_get_state() != ELS_STATE_IDLE; i++) tick();
+    assert(els_get_state() == ELS_STATE_IDLE);
+}
+static void send(const char *line) {
+    _mock_rx_input = line;
+    protocol_process_rx();
+}
+static float speed_mm_s(stepper_axis_t a, double ms) {
+    int32_t from = sim[a].pos;
+    run_ms(ms);
+    float per_mm = a == AXIS_Z ? config_get_all()->z_steps_per_mm : config_get_all()->x_steps_per_mm;
+    return (float)abs(sim[a].pos - from) / per_mm / (float)(ms / 1000.0);
+}
+
+static void setup(void) {
+    memset(_mock_flash, 0xFF, sizeof(_mock_flash));
+    config_load();
+    memset(sim, 0, sizeof(sim));
+    rpm = 0; idx_armed = idx_latched = false; fifo_full = false;
+    spindle_t = (double)_mock_time_us;
+    _mock_core_num = 0;
+    els_init();
+    protocol_init();
+}
+
+// ---- Jog ----
+
+TEST(test_jog_reaches_configured_speed_and_no_more) {
+    setup();
+    assert(els_jog_start(AXIS_Z, 1, 2000));
+    run_ms(250);
+    float half = speed_mm_s(AXIS_Z, 20);          // 100 mm/s^2: about 26 mm/s here
+    assert(fabsf(half - 26.0f) < 1.5f);
+    run_ms(500);
+    assert(fabsf(speed_mm_s(AXIS_Z, 100) - 50.0f) < 0.5f);
+    assert(sim[AXIS_Z].max_rate < 50.0 * config_get_all()->z_steps_per_mm * 1.01);
+}
+
+TEST(test_jog_stop_ramps_down) {
+    setup();
+    els_jog_start(AXIS_Z, 1, 5000);
+    run_ms(1000);
+    int32_t at_stop = sim[AXIS_Z].pos;
+    els_jog_stop(AXIS_Z);
+    run_until_idle();
+    // v^2 / 2a = 50^2 / 200 = 12.5 mm
+    float mm = (float)(sim[AXIS_Z].pos - at_stop) / config_get_all()->z_steps_per_mm;
+    assert(fabsf(mm - 12.5f) < 0.3f);
+    // ended slowly rather than cutting off
+    assert(sim[AXIS_Z].last_step - sim[AXIS_Z].prev_step > 1000.0);
+}
+
+TEST(test_jog_makes_every_counted_step) {
+    setup();
+    els_jog_start(AXIS_Z, -1, 700);
+    run_until_idle();
+    run_ms(50);
+    assert(sim[AXIS_Z].pos < 0);
+    assert(els_status_read()->z_pos_steps == sim[AXIS_Z].pos);
+    assert(sim[AXIS_Z].steps_while_disabled == 0);
+    assert(!sim[AXIS_Z].enabled);
+}
+
+TEST(test_jog_uses_config_changes) {
+    setup();
+    config_set("z_max_speed_mm_s", "10");
+    els_jog_start(AXIS_Z, 1, 2000);
+    run_ms(500);
+    assert(fabsf(speed_mm_s(AXIS_Z, 200) - 10.0f) < 0.2f);
+}
+
+TEST(test_jog_x_and_c) {
+    setup();
+    els_jog_start(AXIS_X, 1, 2000);
+    run_ms(1000);
+    assert(fabsf(speed_mm_s(AXIS_X, 100) - 50.0f) < 0.5f);
+    els_jog_stop(AXIS_X);
+    run_until_idle();
+    assert(sim[AXIS_Z].pos == 0);
+
+    assert(els_jog_start(AXIS_C, 1, 2000));
+    run_ms(1500);
+    assert(sim[AXIS_C].max_rate < config_get_all()->c_max_step_rate * 1.01);
+    els_jog_stop(AXIS_C);
+    run_until_idle();
+}
+
+TEST(test_jog_stops_when_not_renewed) {
+    setup();
+    send("{\"cmd\":\"jog\",\"axis\":0,\"dir\":1}\n");   // default 250 ms
+    run_ms(240);
+    assert(els_fsm_jogging(AXIS_Z, true));
+    run_until_idle();
+    float mm = (float)sim[AXIS_Z].pos / config_get_all()->z_steps_per_mm;
+    assert(fabsf(mm - 6.25f) < 0.3f);                  // up and down again: a*t^2
+}
+
+TEST(test_jog_continues_while_renewed) {
+    setup();
+    for (int i = 0; i < 20; i++) {
+        send("{\"cmd\":\"jog\",\"axis\":\"z\",\"dir\":1}\n");
+        run_ms(100);
+    }
+    assert(fabsf(speed_mm_s(AXIS_Z, 50) - 50.0f) < 1.0f);
+    // A repeat that arrives after the stop does not start it again
+    els_jog_stop(AXIS_Z);
+    assert(!els_jog_start(AXIS_Z, 1, 250));
+    run_until_idle();
+}
+
+TEST(test_jog_rejects_bad_requests) {
+    setup();
+    send("{\"cmd\":\"jog\",\"axis\":3,\"dir\":1}\n");
+    send("{\"cmd\":\"jog\",\"axis\":-1,\"dir\":1}\n");
+    send("{\"cmd\":\"jog\",\"axis\":\"q\",\"dir\":1}\n");
+    send("{\"cmd\":\"jog\",\"dir\":1}\n");
+    send("{\"cmd\":\"jog\",\"axis\":0}\n");
+    assert(els_get_state() == ELS_STATE_IDLE);
+    config_set("z_accel_mm_s2", "0");
+    assert(!els_jog_start(AXIS_Z, 1, 250));
+    assert(els_get_state() == ELS_STATE_IDLE);
+    assert(!sim[AXIS_Z].enabled);
+
+    setup();
+    send("{\"cmd\":\"jog\",\"axis\":\"x\",\"dir\":1}\n");
+    assert(els_fsm_jogging(AXIS_X, true));
+    assert(!els_jog_start(AXIS_X, -1, 250));           // no reversing on the fly
+    assert(!els_jog_start(AXIS_Z, 1, 250));
+}
+
+// ---- Feed hold ----
+
+TEST(test_feed_hold_and_disengage_stop_a_jog) {
+    for (int i = 0; i < 2; i++) {
+        setup();
+        els_jog_start(AXIS_Z, 1, 5000);
+        run_ms(600);
+        if (i == 0) els_feed_hold(); else els_disengage();
+        run_ms(600);
+        assert(els_get_state() == ELS_STATE_IDLE);
+        int32_t p = sim[AXIS_Z].pos;
+        run_ms(200);
+        assert(sim[AXIS_Z].pos == p);
+    }
+}
+
+TEST(test_feed_hold_stops_feed_and_resumes) {
+    setup();
+    rpm = 300;
+    assert(els_start_feed(100, 1));
+    run_ms(1000);
+    int32_t p = sim[AXIS_Z].pos;
+    assert(p > 50);
+
+    els_feed_hold();
+    assert(els_get_state() == ELS_STATE_FEED_HOLD);
+    run_ms(500);
+    int32_t held = sim[AXIS_Z].pos;
+    assert(held - p <= FIFO);
+    run_ms(2000);
+    assert(sim[AXIS_Z].pos == held);
+    assert(els_status_read()->z_pos_steps == held);
+
+    els_resume();
+    assert(els_get_state() == ELS_STATE_FEED_ENGAGED);
+    run_ms(1000);
+    assert(abs((sim[AXIS_Z].pos - held) - p) <= 2);    // same distance as the first second
+}
+
+TEST(test_feed_hold_disarms_thread) {
+    setup();
+    rpm = 60;
+    els_set_pitch(1.0f);
+    assert(els_engage());
+    assert(els_get_state() == ELS_STATE_THREADING_ARMED);
+    els_feed_hold();
+    run_ms(2500);
+    assert(els_get_state() == ELS_STATE_IDLE);
+    assert(sim[AXIS_Z].pos == 0);
+}
+
+TEST(test_feed_hold_stops_indexing) {
+    setup();
+    assert(els_index_to(900));
+    run_ms(100);
+    els_feed_hold();
+    run_ms(100);
+    assert(els_get_state() == ELS_STATE_IDLE);
+    int32_t p = sim[AXIS_C].pos;
+    run_ms(500);
+    assert(sim[AXIS_C].pos == p);
+}
+
+// Resume at many different moments: the tool must always meet the same groove,
+// i.e. Z must lag the spindle by a whole number of leads.
+TEST(test_thread_resumes_in_same_groove) {
+    for (int trial = 0; trial < 12; trial++) {
+        setup();
+        rpm = 120;
+        els_set_pitch(1.0f);
+        assert(els_engage());
+        while (els_get_state() != ELS_STATE_THREADING_ENGAGED) tick();
+        run_ms(700 + trial * 37);
+
+        double per_count = 1000.0 / 6.0 / CPR;         // Z steps per spindle count
+        double offset = sim[AXIS_Z].pos - spindle_cnt * per_count;
+
+        els_feed_hold();
+        run_ms(130 + trial * 91);
+        int32_t held = sim[AXIS_Z].pos;
+        run_ms(60);
+        assert(sim[AXIS_Z].pos == held);
+
+        els_resume();
+        assert(els_get_state() == ELS_STATE_THREADING_HOLD);
+        while (els_get_state() != ELS_STATE_THREADING_ENGAGED) tick();
+        run_ms(900);
+        assert(els_get_state() == ELS_STATE_THREADING_ENGAGED);
+
+        double lag = offset - (sim[AXIS_Z].pos - spindle_cnt * per_count);
+        double leads = lag / (CPR * per_count);
+        assert(leads > 0.5);
+        assert(fabs(leads - round(leads)) * 1.0 < 0.015);   // mm at 1 mm lead
+    }
+}
+
+TEST(test_resume_waits_for_a_stopped_spindle) {
+    setup();
+    rpm = 120;
+    els_set_pitch(1.0f);
+    els_engage();
+    while (els_get_state() != ELS_STATE_THREADING_ENGAGED) tick();
+    run_ms(500);
+    els_feed_hold();
+    run_ms(20);
+    rpm = 0;
+    int32_t held = sim[AXIS_Z].pos;
+    els_resume();
+    run_ms(1000);
+    assert(els_get_state() == ELS_STATE_THREADING_HOLD && sim[AXIS_Z].pos == held);
+    rpm = 120;
+    run_ms(600);
+    assert(els_get_state() == ELS_STATE_THREADING_ENGAGED && sim[AXIS_Z].pos > held);
+}
+
+// ---- Buttons ----
+
+TEST(test_buttons) {
+    setup();
+    rpm = 300;
+    els_start_feed(100, 1);
+    run_ms(100);
+    els_button_feed_hold();
+    assert(els_get_state() == ELS_STATE_FEED_HOLD);
+    els_button_feed_hold();
+    assert(els_get_state() == ELS_STATE_FEED_ENGAGED);
+    els_button_feed_hold();
+    els_button_engage();                               // release from hold
+    assert(els_get_state() == ELS_STATE_IDLE);
+
+    els_jog_start(AXIS_Z, 1, 5000);
+    run_ms(200);
+    els_button_feed_hold();
+    run_until_idle();
+
+    els_button_feed_hold();                            // nothing moving: no effect
+    assert(els_get_state() == ELS_STATE_IDLE);
+
+    els_set_pitch(1.0f);
+    els_button_engage();
+    assert(els_get_state() == ELS_STATE_THREADING_ARMED);
+    while (els_get_state() != ELS_STATE_THREADING_ENGAGED) tick();
+    els_button_feed_hold();
+    els_button_feed_hold();
+    assert(els_fsm_resume_pending());
+    els_button_feed_hold();                            // third press: stay held
+    assert(!els_fsm_resume_pending());
+}
+
+// ---- Commands from the protocol core ----
+
+static void core0_pass(void) {
+    _mock_core_num = 0;
+    tick();
+    _mock_core_num = 1;
+}
+
+TEST(test_core1_commands_run_on_core0) {
+    setup();
+    _mock_core_num = 1;
+    _mock_busy_wait_hook = core0_pass;
+    fifo_pushes = 0;
+    assert(els_jog_start(AXIS_Z, 1, 1000));
+    assert(fifo_pushes == 1 && !fifo_full);
+    els_feed_hold();
+    assert(fifo_pushes == 2);
+    assert(!els_fsm_jogging(AXIS_Z, true));
+
+    // Core 0 not running: give up instead of hanging
+    _mock_busy_wait_hook = NULL;
+    els_disengage();
+    fifo_full = false;
+    _mock_core_num = 0;
+}
+
+int main(void) {
+    printf("Motion tests:\n");
+    RUN(test_jog_reaches_configured_speed_and_no_more);
+    RUN(test_jog_stop_ramps_down);
+    RUN(test_jog_makes_every_counted_step);
+    RUN(test_jog_uses_config_changes);
+    RUN(test_jog_x_and_c);
+    RUN(test_jog_stops_when_not_renewed);
+    RUN(test_jog_continues_while_renewed);
+    RUN(test_jog_rejects_bad_requests);
+    RUN(test_feed_hold_and_disengage_stop_a_jog);
+    RUN(test_feed_hold_stops_feed_and_resumes);
+    RUN(test_feed_hold_disarms_thread);
+    RUN(test_feed_hold_stops_indexing);
+    RUN(test_thread_resumes_in_same_groove);
+    RUN(test_resume_waits_for_a_stopped_spindle);
+    RUN(test_buttons);
+    RUN(test_core1_commands_run_on_core0);
+    printf("All motion tests passed!\n\n");
+    return 0;
+}

@@ -28,10 +28,20 @@ int32_t     els_get_error(void);    // returns z_backlog (closest analog)
 bool els_arm_threading(int64_t ratio_num, int64_t ratio_den,
                        uint8_t starts, uint8_t start_index);
 bool els_start_feed(uint32_t feed_um_per_rev, uint8_t axes);
-bool els_jog_start(stepper_axis_t axis, int8_t direction);
+
+// Jog for up to duration_ms (max ELS_JOG_MAX_MS), then ramp down. Call again with
+// the same axis and direction to keep going, so a lost UI cannot leave an axis
+// running. Returns false if that jog is not running afterwards.
+#define ELS_JOG_DEFAULT_MS  250
+#define ELS_JOG_MAX_MS      5000
+bool els_jog_start(stepper_axis_t axis, int8_t direction, uint32_t duration_ms);
 void els_jog_stop(stepper_axis_t axis);
 bool els_index_to(uint16_t angle_tenths);
 bool els_reset_fault(void);    // false if still faulted (E-stop pressed)
+
+// Physical buttons (Core 0, on press)
+void els_button_engage(void);      // engage when idle, otherwise stop and release
+void els_button_feed_hold(void);   // hold, or resume when held
 
 // Status (Core 1 reads)
 const els_status_t *els_status_read(void);
