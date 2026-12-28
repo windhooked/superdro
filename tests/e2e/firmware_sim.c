@@ -3,7 +3,7 @@
 // Emits status JSON on stdout (like Pico → Android) and reads commands on stdin.
 // Used with a pipe to test the full protocol round-trip.
 //
-// Compile: gcc -Wall -o firmware_sim firmware_sim.c -I ../../firmware/test/mocks -I ../../firmware/src ../../firmware/src/config.c ../../firmware/src/protocol.c ../../firmware/src/encoder.c ../../firmware/test/mock_flash.c -lm
+// Build and run: make test (see Makefile for the source list)
 
 #include <stdio.h>
 #include <string.h>

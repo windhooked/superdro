@@ -27,7 +27,6 @@ static volatile uint32_t g_rate_eps  = 0;   // edges/sec EMA
 static uint8_t  g_prev_i           = 0;
 static bool     g_index_latched    = false;
 static bool     g_index_fault_flag = false;
-static uint32_t g_index_interval_us    = 0;
 static uint32_t g_index_interval_ema   = 0;
 static uint32_t g_last_index_time_us   = 0;
 
@@ -69,7 +68,7 @@ void spindle_init(void) {
 
 static inline uint32_t __not_in_flash_func(ring_write_idx)(void) {
     uint32_t waddr = dma_hw->ch[g_dma_ch].write_addr;
-    return (waddr - (uint32_t)g_ring) / sizeof(uint32_t);
+    return (waddr - (uint32_t)(uintptr_t)g_ring) / sizeof(uint32_t);
 }
 
 int32_t __not_in_flash_func(spindle_update)(void) {

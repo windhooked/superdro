@@ -8,7 +8,8 @@ MOCK_SPINDLE = mock_spindle.c
 ELS_SRCS = $(SRC_DIR)/els_engine.c $(SRC_DIR)/els_ramp.c
 FSM_SRCS = $(SRC_DIR)/els_fsm.c $(ELS_SRCS)
 TESTS = test_config test_protocol test_encoder test_stepper test_els \
-        test_bresenham test_ramp test_ratio test_softlimit test_fsm test_multistart
+        test_bresenham test_ramp test_ratio test_softlimit test_fsm test_multistart \
+        test_spindle
 
 .PHONY: all clean test
 
@@ -53,6 +54,9 @@ test_fsm: test_fsm.c $(SRC_DIR)/els_fsm.c $(ELS_SRCS) $(SRC_DIR)/config.c $(MOCK
 
 test_multistart: test_multistart.c
 	$(CC) $(CFLAGS) -o $@ $^
+
+test_spindle: test_spindle.c $(SRC_DIR)/spindle.c $(SRC_DIR)/config.c $(MOCK_SRCS)
+	$(CC) $(CFLAGS) -o $@ $^ $(LDFLAGS)
 
 clean:
 	rm -f $(TESTS)

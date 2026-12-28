@@ -4,10 +4,12 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-typedef struct pio_hw {} *PIO;
+typedef struct pio_hw { uint32_t rxf[4]; } *PIO;
 __attribute__((unused)) static struct pio_hw _pio0_hw, _pio1_hw;
 #define pio0 (&_pio0_hw)
 #define pio1 (&_pio1_hw)
+#define pio0_hw pio0
+#define pio1_hw pio1
 
 // PIO program structure
 typedef struct {

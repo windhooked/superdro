@@ -9,7 +9,12 @@ MOCK_SRC = ../../firmware/test
 
 .PHONY: test clean
 
-firmware_sim: firmware_sim.c $(FW_SRC)/config.c $(FW_SRC)/protocol.c $(FW_SRC)/encoder.c $(MOCK_SRC)/mock_flash.c
+SIM_SRCS = $(FW_SRC)/config.c $(FW_SRC)/protocol.c $(FW_SRC)/encoder.c \
+    $(FW_SRC)/els.c $(FW_SRC)/els_fsm.c $(FW_SRC)/els_engine.c $(FW_SRC)/els_ramp.c \
+    $(FW_SRC)/stepper.c \
+    $(MOCK_SRC)/mock_flash.c $(MOCK_SRC)/mock_spindle.c
+
+firmware_sim: firmware_sim.c $(SIM_SRCS)
 	$(CC) $(CFLAGS) -o $@ $^ $(LDFLAGS)
 
 test: firmware_sim

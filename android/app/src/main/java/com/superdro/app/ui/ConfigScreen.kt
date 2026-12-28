@@ -54,7 +54,7 @@ fun ConfigScreen(viewModel: DroViewModel) {
 
     // Local editable values
     val editValues = remember { mutableStateMapOf<String, String>() }
-    val dirtyKeys = remember { mutableStateSetOf<String>() }
+    var dirtyKeys by remember { mutableStateOf(emptySet<String>()) }
 
     Column(
         modifier = Modifier
@@ -91,7 +91,7 @@ fun ConfigScreen(viewModel: DroViewModel) {
                             }
                         }
                         viewModel.serialManager.send(Protocol.configSaveCommand())
-                        dirtyKeys.clear()
+                        dirtyKeys = emptySet()
                     },
                     enabled = connectionState == ConnectionState.CONNECTED && dirtyKeys.isNotEmpty(),
                     colors = ButtonDefaults.textButtonColors(containerColor = DroGreen.copy(alpha = 0.2f))
@@ -128,7 +128,7 @@ fun ConfigScreen(viewModel: DroViewModel) {
                     values = editValues,
                     onValueChange = { key, value ->
                         editValues[key] = value
-                        dirtyKeys.add(key)
+                        dirtyKeys += key
                     }
                 )
             }

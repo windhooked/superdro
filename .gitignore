@@ -13,6 +13,13 @@ firmware/test/test_protocol
 firmware/test/test_encoder
 firmware/test/test_els
 firmware/test/test_stepper
+firmware/test/test_bresenham
+firmware/test/test_ramp
+firmware/test/test_ratio
+firmware/test/test_softlimit
+firmware/test/test_fsm
+firmware/test/test_multistart
+firmware/test/test_spindle
 tests/e2e/firmware_sim
 
 # Debug symbols

@@ -23,6 +23,16 @@ static inline void quadrature_program_init(PIO pio, uint sm, uint offset, uint b
     (void)pio; (void)sm; (void)offset; (void)base_pin;
 }
 
+static const pio_program_t quadrature_3pin_program = {
+    .instructions = quadrature_program_instructions,
+    .length = 1,
+    .origin = -1,
+};
+
+static inline void quadrature_3pin_program_init(PIO pio, uint sm, uint offset, uint base_pin) {
+    (void)pio; (void)sm; (void)offset; (void)base_pin;
+}
+
 // Quadrature decode state (defined in mock_flash.c)
 extern int32_t s_counts[4];
 extern uint8_t s_prev_state[4];

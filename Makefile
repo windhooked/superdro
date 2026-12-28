@@ -7,6 +7,22 @@
 
 PICO_SDK_DIR ?= $(HOME)/pico-sdk
 
+# Fall back to the checkout made by `make deps-pico-sdk`
+ifndef PICO_SDK_PATH
+ifneq ($(wildcard $(PICO_SDK_DIR)/pico_sdk_init.cmake),)
+export PICO_SDK_PATH := $(PICO_SDK_DIR)
+endif
+endif
+
+# macOS: prefer the gcc-arm-embedded cask. Homebrew's arm-none-eabi-gcc formula
+# has no newlib, so it cannot link the firmware.
+ifndef PICO_TOOLCHAIN_PATH
+ARM_CASK := $(lastword $(sort $(wildcard /Applications/ArmGNUToolchain/*/arm-none-eabi)))
+ifneq ($(ARM_CASK),)
+export PICO_TOOLCHAIN_PATH := $(ARM_CASK)
+endif
+endif
+
 help: ## Show available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | sort | \
 		awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-22s\033[0m %s\n", $$1, $$2}'
