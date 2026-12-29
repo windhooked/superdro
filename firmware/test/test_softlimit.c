@@ -1,6 +1,4 @@
 // Unit tests for soft-limit enforcement in els_engine_axis_flush.
-// Compile: gcc -Wall -std=c11 -I mocks -I ../src -o test_softlimit \
-//          test_softlimit.c ../src/els_engine.c ../src/config.c mock_flash.c -lm
 
 #include <assert.h>
 #include <stdio.h>

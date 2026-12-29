@@ -1,6 +1,4 @@
 // Unit tests for ratio math: GCD reduction, validation, multi-start PPR check.
-// Compile: gcc -Wall -std=c11 -I mocks -I ../src -o test_ratio \
-//          test_ratio.c ../src/els_engine.c ../src/config.c mock_flash.c -lm
 
 #include <assert.h>
 #include <stdio.h>

@@ -1,6 +1,4 @@
 // Unit tests for els_ramp — trapezoidal velocity profile.
-// Compile: gcc -Wall -std=c11 -I mocks -I ../src -o test_ramp \
-//          test_ramp.c ../src/els_ramp.c -lm
 
 #include <assert.h>
 #include <stdio.h>

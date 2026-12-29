@@ -68,6 +68,8 @@ jobs:
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'   # the default also asks for 'tools', which no longer exists
 
       - name: Run unit tests
         run: |
@@ -90,6 +92,8 @@ jobs:
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'   # the default also asks for 'tools', which no longer exists
 
       - name: Build debug APK
         run: |

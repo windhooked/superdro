@@ -94,13 +94,7 @@ def test_command_responses():
         ('{"cmd":"config_save"}', "config_save", True),
     ]
 
-    responses = []
-    for cmd, _, _ in commands:
-        proc.stdin.write(cmd + "\n")
-        proc.stdin.flush()
-
-    proc.stdin.close()
-    stdout, stderr = proc.communicate(timeout=5)
+    stdout, stderr = proc.communicate("".join(cmd + "\n" for cmd, _, _ in commands), timeout=5)
     lines = [l.strip() for l in stdout.strip().split("\n") if l.strip()]
 
     test("got responses for all commands", len(lines) == len(commands),

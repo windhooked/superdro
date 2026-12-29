@@ -1,5 +1,5 @@
 CC ?= gcc
-CFLAGS = -Wall -Wextra -Werror -std=c11 -g -I mocks -I ../src
+CFLAGS = -Wall -Wextra -Werror -std=c11 -D_DEFAULT_SOURCE -g -I mocks -I ../src
 LDFLAGS = -lm
 
 SRC_DIR = ../src

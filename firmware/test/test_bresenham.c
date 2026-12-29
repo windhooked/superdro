@@ -1,6 +1,4 @@
 // Unit tests for els_engine — Bresenham accumulator and rate predictor.
-// Compile: gcc -Wall -std=c11 -I mocks -I ../src -o test_bresenham \
-//          test_bresenham.c ../src/els_engine.c ../src/config.c mock_flash.c -lm
 
 #include <assert.h>
 #include <stdio.h>

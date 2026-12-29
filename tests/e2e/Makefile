@@ -1,5 +1,5 @@
 CC ?= gcc
-CFLAGS = -Wall -Wextra -Werror -std=c11 -g \
+CFLAGS = -Wall -Wextra -Werror -std=c11 -D_DEFAULT_SOURCE -g \
     -I ../../firmware/test/mocks \
     -I ../../firmware/src
 LDFLAGS = -lm

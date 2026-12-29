@@ -1,8 +1,5 @@
 // Unit tests for els_fsm — state transitions, fault stickiness, FAULT reset.
 // These tests drive the FSM via els_fsm_event (synchronous, no inter-core FIFO).
-// Compile: gcc -Wall -std=c11 -I mocks -I ../src -o test_fsm \
-//          test_fsm.c ../src/els_fsm.c ../src/els_engine.c ../src/els_ramp.c \
-//          ../src/config.c mock_flash.c -lm
 
 #include <assert.h>
 #include <stdio.h>
