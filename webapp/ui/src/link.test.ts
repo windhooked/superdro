@@ -5,6 +5,7 @@ import { countPass, passes, pitch, setup, threadName } from "./store";
 const line = (more: object) => JSON.stringify({ pos: { x: 1, z: 2 }, rpm: 400, state: "idle", pitch: 0, dir: "rh", els_state: "idle", ...more });
 
 test("status, settings and refusals", () => {
+  samples.value = []; // other test files share this state, and their order differs between computers
   receive('{"meta":"connected","serial":true,"port":"usb"}');
   expect(cable.value).toBe(true);
   receive('{"ack":"config_list","ok":true,"params":{"z_steps_per_mm":100}}');
