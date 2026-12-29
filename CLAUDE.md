@@ -103,7 +103,7 @@ Spec: `docs/conversational-turning.md`. The UI plans the passes, the controller 
 ## UI Conventions (`webapp/ui`)
 
 - One UI for browser and tablet. `link.ts` picks the WebSocket or the tablet's USB bridge; both carry the controller's own JSON
-- Run view (one job, large digits, live picture) and panel view (setup, tools, charts, settings)
+- Run view (one job, large digits, live picture) and panel view, called "Settings" on the screen (setup, tools, charts, machine settings)
 - The background shows the machine's phase. Take it from `phaseOf()` (`els_state`): the controller's `state` says `idle` while armed and in power feed
 - Starting needs a machine at rest and is locked for 0.7 s after each change; jog keys move only while held
 - Numbers are entered with the number pad (`askNumber`), in the unit on display

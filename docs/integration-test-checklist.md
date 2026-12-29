@@ -43,7 +43,7 @@
 - [ ] The slide stops within the distance shown beside the keys
 
 ## Configuration
-- [ ] Panel → Settings shows the parameters of the Pico W
+- [ ] Settings → Machine settings shows the parameters of the Pico W
 - [ ] Editing a value marks it as dirty
 - [ ] SAVE sends changed values and persists to flash
 - [ ] Derived values (z_steps_per_mm) update after save

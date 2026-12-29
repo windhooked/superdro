@@ -348,6 +348,10 @@ button:disabled { cursor: default; }
   .panel main { padding-inline: 10px; }
   .panel .card-body { overflow-x: auto; }
 }
+@media (max-width: 380px) {
+  .run > nav { padding-inline: 8px; gap: 4px; }
+  .run > nav .choice button, .run > nav .key { padding: 0 6px; font-size: 16px; }
+}
 /* Last: the setup page has its own rows in every layout */
 .run[data-page="true"] { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); }
 @media (prefers-reduced-motion: reduce) {

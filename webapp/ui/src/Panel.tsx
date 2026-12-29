@@ -1,4 +1,4 @@
-// The panel view: everything about the machine and its setup on one page.
+// The panel view, "Settings" on the screen: everything about the machine and its setup on one page.
 
 import { Fragment, type ComponentChildren } from "preact";
 import { Actions, threadText, words } from "./Actions";
@@ -133,7 +133,7 @@ export function Panel() {
           </Card>
           <Tools />
         </div>
-        <Card title="Settings" cls="across"><Settings /></Card>
+        <Card title="Machine settings" cls="across"><Settings /></Card>
       </main>
       <Dialogs />
     </div>

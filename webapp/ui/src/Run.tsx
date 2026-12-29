@@ -43,7 +43,7 @@ function ToolChip() {
       <button class="key chip" onClick={() => setOpen(true)}><span>Tool</span><strong>{active ? `T${active.number} ${active.label}` : "None"}</strong></button>
       {open && (
         <Sheet title="Tool" close={() => setOpen(false)}>
-          <p>{tools.value.length ? "Selecting a tool shifts the readout by its offsets." : "There are no tools yet. Add them in the panel."}</p>
+          <p>{tools.value.length ? "Selecting a tool shifts the readout by its offsets." : "There are no tools yet. Add them under Settings."}</p>
           <div class="sizes">
             {tools.value.map((t) => (
               <button class="key chip" disabled={!free} aria-pressed={t.number === activeTool.value} onClick={() => { selectTool(t.number); setOpen(false); }}>
@@ -118,7 +118,7 @@ export function Run() {
         <Choice<Job> label="Job" value={now} options={JOBS} disabled={!free && p !== "offline"} pick={(j) => { job.value = j; }} />
         {simulated.value && <span class="sim">Simulated machine</span>}
         <button class="key key-quiet" onClick={() => { unit.value = unit.value === "mm" ? "in" : "mm"; }} aria-label={`Units: ${unit.value}. Change`}>{unit.value}</button>
-        <button class="key key-quiet" onClick={() => { view.value = "panel"; }}>Panel</button>
+        <button class="key key-quiet" onClick={() => { view.value = "panel"; }}>Settings</button>
       </nav>
       {page ? <CyclePage /> : <>
       <div class="axes"><Axis axis="x" /><Axis axis="z" /></div>
