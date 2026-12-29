@@ -2,6 +2,7 @@
        deps deps-firmware deps-webapp deps-pico-sdk \
        firmware-test firmware-test-e2e firmware-build firmware-clean \
        android-test android-build android-clean \
+       ui-deps ui-test ui-build \
        webapp-test webapp-build webapp-run webapp-run-sim webapp-clean \
        container-firmware container-android
 
@@ -56,7 +57,7 @@ deps-pico-sdk: ## Clone Pico SDK to ~/pico-sdk
 
 # ===== Combined =====
 
-test: firmware-test firmware-test-e2e android-test webapp-test ## Run all tests (firmware + e2e + android + webapp)
+test: firmware-test firmware-test-e2e android-test webapp-test ui-test ## Run all tests (firmware + e2e + android + webapp + UI)
 
 build: firmware-build android-build webapp-build ## Build all components
 
@@ -92,6 +93,17 @@ android-build: ## Build Android debug APK
 
 android-clean: ## Clean Android build artifacts
 	cd android && ./gradlew clean --no-daemon
+
+# ===== UI (shared by the webapp and the Android app) =====
+
+ui-deps: ## Install the UI's packages (needs Bun)
+	cd webapp/ui && bun install --frozen-lockfile
+
+ui-test: ui-deps ## Run UI unit tests and type check
+	cd webapp/ui && bun test && bun run check
+
+ui-build: ui-deps ## Build the UI into webapp/static (checked in; run after changing webapp/ui)
+	cd webapp/ui && bun run build
 
 # ===== Webapp =====
 

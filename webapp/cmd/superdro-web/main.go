@@ -130,7 +130,7 @@ func run() error {
 	// HTTP routes
 	mux := http.NewServeMux()
 	mux.HandleFunc("/ws", hub.ServeWS)
-	mux.Handle("/", http.FileServer(http.Dir(staticPath)))
+	mux.Handle("/", page(staticPath))
 
 	server := &http.Server{
 		Handler: access.Guard(strings.Split(*hosts, ","), mux),
@@ -174,4 +174,14 @@ func run() error {
 	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer shutdownCancel()
 	return server.Shutdown(shutdownCtx)
+}
+
+// page serves the UI. Its files keep their names when they change, so the browser has to ask
+// each time: a new index.html with a script it kept from before shows an empty page.
+func page(dir string) http.Handler {
+	files := http.FileServer(http.Dir(dir))
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-cache")
+		files.ServeHTTP(w, r)
+	})
 }

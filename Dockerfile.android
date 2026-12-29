@@ -23,6 +23,7 @@ RUN yes | sdkmanager --licenses > /dev/null 2>&1 \
 
 WORKDIR /workspace
 COPY android/ android/
+COPY webapp/static/ webapp/static/
 
 # Build and run unit tests
 RUN cd android && ./gradlew test --no-daemon --stacktrace

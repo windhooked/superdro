@@ -106,3 +106,25 @@ jobs:
         with:
           name: superdro-android
           path: android/app/build/outputs/apk/debug/*.apk
+
+  webapp-tests:
+    name: Webapp and UI Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: webapp/go.mod
+          cache-dependency-path: webapp/go.sum
+
+      - uses: oven-sh/setup-bun@v2
+
+      - name: Run webapp tests
+        run: make webapp-test
+
+      - name: Run UI tests
+        run: make ui-test
+
+      - name: Check that webapp/static is the built UI
+        run: make ui-build && git diff --exit-code webapp/static

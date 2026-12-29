@@ -7,7 +7,7 @@ Raspberry Pi Pico W-based lathe controller combining DRO, electronic leadscrew (
 ## Architecture
 
 - **Pico W (RP2040 + CYW43439)**: Hard real-time motion control & sensor IO (C/C++, Pico SDK + CYW43 driver, PIO assembly)
-- **Android tablet**: Display, job setup, parameter entry only (Kotlin, Jetpack Compose)
+- **Android tablet**: Display, job setup, parameter entry only (Kotlin USB link around the shared web UI)
 - **Comms**: USB Serial (CDC ACM), 115200 baud, newline-delimited JSON
 
 ## Project Structure
@@ -17,11 +17,12 @@ superdro/
 ├── firmware/          # Pico W C/C++ firmware (CMake + Pico SDK)
 │   ├── src/           # C source files
 │   └── pio/           # PIO assembly programs
-├── android/           # Kotlin/Compose Android app (Gradle)
-├── webapp/            # Go + HTML/JS development companion (USB serial → browser)
+├── android/           # Android app (Gradle): USB link + WebView showing the web UI
+├── webapp/            # Go server (USB serial → browser) and the UI
 │   ├── cmd/superdro-web/  # Entry point
 │   ├── internal/      # Serial manager + WebSocket hub
-│   └── static/        # HTML/CSS/JS frontend
+│   ├── ui/            # The UI of browser and tablet (Preact + Tailwind + daisyUI, Bun)
+│   └── static/        # Built from ui/ and checked in: never edit by hand
 ├── docs/              # Wiring diagrams, BOM, protocol docs
 └── prd.md             # Full PRD with Phase 1 implementation plan
 ```
@@ -86,28 +87,38 @@ superdro/
 
 - Min SDK API 26+, landscape orientation locked
 - USB serial via `usb-serial-for-android` library
-- Jetpack Compose UI, MVVM with ViewModels + StateFlow
+- No native screens: `MainActivity` shows `webapp/static` from the APK in a WebView (111 or later) with no network access. `PageLink` carries the controller's lines, `UsbSerialManager` the USB port
+
+## UI Conventions (`webapp/ui`)
+
+- One UI for browser and tablet. `link.ts` picks the WebSocket or the tablet's USB bridge; both carry the controller's own JSON
+- Run view (one job, large digits, live picture) and panel view (setup, tools, charts, settings)
+- The background shows the machine's phase. Take it from `phaseOf()` (`els_state`): the controller's `state` says `idle` while armed and in power feed
+- Starting needs a machine at rest and is locked for 0.7 s after each change; jog keys move only while held
+- Numbers are entered with the number pad (`askNumber`), in the unit on display
 - Dark background, high-contrast digits for workshop visibility
+- After a change: `make ui-test ui-build`, and commit `webapp/static` with it
 
 ## Webapp (Development Companion)
 
-- Go + HTML/JS web app that replicates the Android DRO display in a browser
+- Go server that shows the UI in a browser; `-sim` replaces the controller with a small lathe model (`internal/serial/sim.go`)
 - Connects to Pico W via USB serial, bridges to browser via WebSocket
 - Run: `cd webapp && go run ./cmd/superdro-web/ -sim` (simulated) or `go run ./cmd/superdro-web/` (auto-detect serial)
 - Listens on 127.0.0.1 only; `-addr 0.0.0.0:8080` opens it to the network, `-host NAME` allows a host name
-- Dark workshop theme matching Android app colors
 
 ## Build
 
 - Firmware: CMake with Pico SDK, target `pico_w` (`arm-none-eabi-gcc`)
-- Android: Gradle with Kotlin/Compose
+- UI: `make ui-build` (Bun)
+- Android: Gradle, packs `webapp/static`
 - Webapp: `cd webapp && go build ./cmd/superdro-web/`
 
 ## Testing
 
 - **Firmware unit tests**: `cd firmware/test && make test` (host-compiled with mocked Pico SDK)
-- **Android unit tests**: `cd android && ./gradlew test` (JUnit for Protocol + model logic)
+- **Android unit tests**: `cd android && ./gradlew test` (JUnit for the page link)
 - **Webapp unit tests**: `make webapp-test`
+- **UI unit tests + type check**: `make ui-test`
 - **E2E tests**: `cd tests/e2e && make test` (simulated serial via pipes + Python validator)
 - **Integration tests**: `docs/integration-test-checklist.md` (requires hardware)
 - **CI**: GitHub Actions (`.github/workflows/ci.yml`) — firmware tests, cross-compile, Android tests + APK build

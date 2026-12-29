@@ -11,7 +11,7 @@
 
 ## Connection
 - [ ] App detects Pico W on USB connection
-- [ ] Connection indicator shows green "USB Connected"
+- [ ] "No controller" changes to "Ready" once connected
 - [ ] Reconnect after USB disconnect/reconnect
 - [ ] No crash on rapid connect/disconnect
 
@@ -22,7 +22,7 @@
 - [ ] RPM updates when spindle turns
 - [ ] RPM reads 0 when spindle stopped
 - [ ] RPM reading is stable (no flicker at constant speed)
-- [ ] 50 Hz update rate feels smooth
+- [ ] The numbers and the picture move smoothly on the tablet, with no torn or garbled parts
 
 ## Zero / Preset
 - [ ] Touch ZERO on X axis — X reads 0.000
@@ -32,12 +32,18 @@
 
 ## Unit Conversion
 - [ ] mm/in toggle converts displayed values
-- [ ] DIA/RAD toggle doubles/halves X reading
+- [ ] Ø/R toggle doubles/halves X reading
 - [ ] Zero works correctly in both unit modes
 - [ ] Preset accepts values in current display unit
 
+## Jog (nothing near the chuck, hand on the E-stop)
+- [ ] A slide moves only while its key is held, and stops when the finger lifts or slides off
+- [ ] It stops when the cable is pulled or the app is left while a key is held
+- [ ] The arrows match the direction of movement for Z and X
+- [ ] The slide stops within the distance shown beside the keys
+
 ## Configuration
-- [ ] CONFIG tab loads parameters from Pico W
+- [ ] Panel → Settings shows the parameters of the Pico W
 - [ ] Editing a value marks it as dirty
 - [ ] SAVE sends changed values and persists to flash
 - [ ] Derived values (z_steps_per_mm) update after save

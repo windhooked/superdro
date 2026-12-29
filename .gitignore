@@ -39,6 +39,7 @@ android/*.iml
 
 # Go webapp
 webapp/superdro-web
+webapp/ui/node_modules/
 
 # IDE
 .vscode/

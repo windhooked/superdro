@@ -70,8 +70,8 @@ superdro/
 ├── firmware/          # Pico W C firmware (CMake + Pico SDK)
 │   ├── src/           # C source files
 │   └── pio/           # PIO assembly programs
-├── android/           # Kotlin/Compose Android app
-├── webapp/            # Go + HTML/JS development companion (USB serial → browser)
+├── android/           # Android app: USB link (Kotlin) around the web UI
+├── webapp/            # Go server (USB serial → browser); ui/ is the UI of browser and tablet
 ├── examples/
 │   └── heidenhain-decoder/  # Standalone Heidenhain distance-coded scale decoder
 └── docs/              # Wiring diagrams, BOM, protocol docs
