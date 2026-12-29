@@ -566,7 +566,9 @@ TEST(test_facing_by_hand) {
     dial(-0.15);
     assert(cycle_start() == NULL);
     until(ELS_STATE_CYCLE_WAIT);
-    dial(11);
+    dial(10.99);
+    assert(cycle_start() != NULL);                    // one count of the scale short
+    dial(11.002);
     assert(cycle_start() == NULL);
     until(ELS_STATE_IDLE);
     NEAR(z_mm(), 2.0, 0.011);

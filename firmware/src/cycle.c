@@ -17,6 +17,7 @@
 #define CLEAR_OF_STOCK   1000        // um outside the workpiece, for a retract
 #define X_SLIP_CUT       25          // um on the radius that X may creep in by hand
 #define X_SLIP_CLEAR     50
+#define READOUT          1           // um: the screen rounds, and must not promise too much
 #define MOVED            200         // um an axis may have moved since the check
 #define THREAD_MARGIN    (STEPPER_FIFO_DEPTH + 2)
 
@@ -286,7 +287,8 @@ void __not_in_flash_func(cycle_abort)(void) {
 static inline int32_t __not_in_flash_func(raw)(int a) { return a == AXIS_Z ? z_axis_raw() : x_axis_raw(); }
 
 static int32_t __not_in_flash_func(measured_um)(int a) {
-    return s_um0[a] + (int32_t)((float)(raw(a) - s_raw0[a]) * s_um_per_count[a]);
+    float moved = (float)(raw(a) - s_raw0[a]) * s_um_per_count[a];
+    return s_um0[a] + (int32_t)(moved < 0.0f ? moved - 0.5f : moved + 0.5f);
 }
 
 static int32_t __not_in_flash_func(to_steps)(int a, int32_t um) {
@@ -393,11 +395,11 @@ static els_state_t __not_in_flash_func(start_or_continue)(els_state_t state) {
     if (state == ELS_STATE_CYCLE_WAIT) {
         const cycle_block_t *b = &s_blocks[s_index];
         int32_t x = measured_um(AXIS_X);
-        if (b->type == BLOCK_DIAL && (x > b->x + b->a || x < b->x - b->a)) {
+        if (b->type == BLOCK_DIAL && (x > b->x + b->a + READOUT || x < b->x - b->a - READOUT)) {
             s_refused = "X is not at the position asked for";
             return state;
         }
-        if (b->type == BLOCK_CLEAR && x < b->x) {
+        if (b->type == BLOCK_CLEAR && x < b->x - READOUT) {
             s_refused = "move the tool clear first";
             return state;
         }
