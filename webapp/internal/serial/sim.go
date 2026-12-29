@@ -36,6 +36,8 @@ type simMachine struct {
 	x, z      simAxis
 	t         float64
 	rpm       float64
+	rpmSet    float64
+	cycle     simCycle
 	state     string // the controller's els_state
 	fault     string
 	pitch     float64
@@ -54,9 +56,9 @@ type simMachine struct {
 
 func newSimMachine() *simMachine {
 	return &simMachine{
-		x:     simAxis{pos: 14},
-		z:     simAxis{pos: 6},
-		rpm:   simRPM,
+		x:   simAxis{pos: 14},
+		z:   simAxis{pos: 6},
+		rpm: simRPM, rpmSet: simRPM,
 		state: "idle",
 		fault: "none",
 		config: map[string]float64{
@@ -67,9 +69,10 @@ func newSimMachine() *simMachine {
 			"z_travel_min_mm": -500, "z_travel_max_mm": 0, "z_max_step_rate": 200000,
 			"x_scale_resolution_mm": 0.005, "x_steps_per_rev": 1000, "x_leadscrew_pitch_mm": 3,
 			"x_belt_ratio": 1, "x_travel_min_mm": -200, "x_travel_max_mm": 0,
+			"x_max_speed_mm_s": 20, "x_accel_mm_s2": 100, "x_backlash_mm": 0, "position_tolerance_mm": 0.03,
 			"thread_retract_mode": 0, "thread_retract_x_mm": 1, "thread_compound_angle": 29.5,
 		},
-		booleans: map[string]bool{"x_is_diameter": true},
+		booleans: map[string]bool{"x_is_diameter": true, "x_motor": false},
 		listOrder: []string{ // what the controller puts in config_list; the rest needs config_get
 			"spindle_ppr", "spindle_max_rpm", "z_scale_resolution_mm", "z_leadscrew_pitch_mm",
 			"z_steps_per_rev", "z_belt_ratio", "z_steps_per_mm", "x_scale_resolution_mm",
@@ -112,11 +115,15 @@ func (s *simMachine) axis(name interface{}) *simAxis {
 }
 
 func (s *simMachine) limits(a *simAxis) (min, max float64) {
-	name := "z"
-	if a == &s.x {
-		name = "x"
-	}
+	name := s.name(a)
 	return s.config[name+"_travel_min_mm"], s.config[name+"_travel_max_mm"]
+}
+
+func (s *simMachine) name(a *simAxis) string {
+	if a == &s.x {
+		return "x"
+	}
+	return "z"
 }
 
 // room is the distance left before the travel limit, infinite until the axis is homed.
@@ -138,15 +145,19 @@ func (s *simMachine) fail(fault string) {
 
 // approach changes a slide's speed within the acceleration limit and moves it.
 func (s *simMachine) approach(a *simAxis, want, dt float64) {
-	change := s.config["z_accel_mm_s2"] * dt
+	change := s.config[s.name(a)+"_accel_mm_s2"] * dt
 	a.vel += math.Max(-change, math.Min(change, want-a.vel))
 	a.pos += a.vel * dt
 }
 
 func (s *simMachine) step(dt float64) {
 	s.t += dt
-	s.rpm = simRPM + 4*math.Sin(s.t*0.7) + 2*math.Sin(s.t*2.3)
+	s.rpm = s.rpmSet + 4*math.Sin(s.t*0.7) + 2*math.Sin(s.t*2.3)
 
+	if inCycle(s.state) {
+		s.stepCycle(dt)
+		return
+	}
 	if s.state == "threading_armed" && s.t-s.armedAt >= simIndexWait {
 		s.state = "threading_engaged"
 	}
@@ -193,9 +204,9 @@ func (s *simMachine) step(dt float64) {
 func (s *simMachine) stepJog(dt float64) {
 	want := 0.0
 	if s.t < s.jogUntil {
-		accel := s.config["z_accel_mm_s2"]
+		accel := s.config[s.name(s.jog)+"_accel_mm_s2"]
 		room := math.Max(0, s.room(s.jog, s.jogDir)-atLimitMm/2)
-		want = s.jogDir * math.Min(s.config["z_max_speed_mm_s"], math.Sqrt(2*accel*room)*0.9)
+		want = s.jogDir * math.Min(s.config[s.name(s.jog)+"_max_speed_mm_s"], math.Sqrt(2*accel*room)*0.9)
 	}
 	s.approach(s.jog, want, dt)
 	if s.jog.vel == 0 || (want == 0 && math.Abs(s.jog.vel) < 1e-6) {
@@ -207,8 +218,10 @@ func (s *simMachine) machineState() string {
 	switch s.state {
 	case "threading_engaged":
 		return "threading"
-	case "threading_hold", "feed_hold":
+	case "threading_hold", "feed_hold", "cycle_hold":
 		return "feed_hold"
+	case "cycle_run", "cycle_wait", "cycle_stop":
+		return "cycle"
 	case "jog":
 		return "jogging"
 	case "fault":
@@ -228,7 +241,7 @@ func (s *simMachine) status() json.RawMessage {
 	if s.leftHand {
 		dir = "lh"
 	}
-	data, _ := json.Marshal(map[string]interface{}{
+	status := map[string]interface{}{
 		"pos":       map[string]float64{"x": round3(s.x.pos), "z": round3(s.z.pos)},
 		"rpm":       math.Round(s.rpm),
 		"state":     s.machineState(),
@@ -242,7 +255,13 @@ func (s *simMachine) status() json.RawMessage {
 		"x_mach":    mach(&s.x),
 		"z_mach":    mach(&s.z),
 		"estop":     false,
-	})
+	}
+	if inCycle(s.state) {
+		status["cyc"] = s.cycleStatus()
+	} else if s.cycle.doneID != 0 {
+		status["cyc_done"] = s.cycle.doneID
+	}
+	data, _ := json.Marshal(status)
 	return data
 }
 
@@ -270,6 +289,16 @@ type simCommand struct {
 	UmRev float64     `json:"um_rev"`
 	Axes  *int        `json:"axes"`
 	Ms    *float64    `json:"ms"`
+
+	// Turning cycles
+	ID    int             `json:"id"`
+	N     int             `json:"n"`
+	Box   []float64       `json:"box"`   // um
+	Stock []float64       `json:"stock"` // um
+	I     int             `json:"i"`
+	B     json.RawMessage `json:"b"`
+	RPM   []float64       `json:"rpm"`
+	On    int             `json:"on"`
 }
 
 // setHand takes the direction of a thread. It returns why not, or nothing.
@@ -292,6 +321,10 @@ func (s *simMachine) command(raw json.RawMessage) json.RawMessage {
 	if err := json.Unmarshal(raw, &c); err != nil || c.Cmd == "" {
 		return nil
 	}
+	if c.Cmd == "alive" {
+		s.cycle.alive = s.t
+		return nil
+	}
 	answer := map[string]interface{}{}
 	refused := s.carryOut(&c, answer)
 	answer["ack"], answer["ok"] = c.Cmd, refused == ""
@@ -303,6 +336,9 @@ func (s *simMachine) command(raw json.RawMessage) json.RawMessage {
 }
 
 func (s *simMachine) carryOut(c *simCommand, answer map[string]interface{}) string {
+	if why, handled := s.cycleCommand(c, answer); handled {
+		return why
+	}
 	switch c.Cmd {
 	case "zero", "preset":
 		a := s.axis(c.Axis)

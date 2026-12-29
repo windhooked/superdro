@@ -2,11 +2,12 @@
 
 import { useState } from "preact/hooks";
 import { Actions, feedText, words } from "./Actions";
+import { CycleSetup, CycleSheets, CyclePage, settingUp } from "./CycleView";
 import { Dialogs, homing, setPosition, threadSheet, workSheet, zero } from "./dialogs";
 import { JogKeys } from "./Jog";
 import { Lathe } from "./Lathe";
 import { last, phase, simulated } from "./link";
-import { canHome, canStart, type AxisName } from "./machine";
+import { canHome, canStart, inCycle, type AxisName } from "./machine";
 import { askNumber } from "./Pad";
 import { Choice, Sheet } from "./Sheet";
 import { activeTool, diameter, feed, hand, job, pass, passes, pitch, reading, selectTool, setup, threadName, tools, unit, view, work, type Job } from "./store";
@@ -23,10 +24,10 @@ function Axis({ axis }: { axis: AxisName }) {
       <h2>{axis.toUpperCase()}
         {axis === "x" && <button onClick={() => { diameter.value = !diameter.value; }} aria-label="Switch between diameter and radius">{v.diameter ? "Ø" : "R"}</button>}
       </h2>
-      <button class="axis-value" disabled={!live} onClick={() => setPosition(axis, text)} aria-label={`${axis.toUpperCase()} ${text} ${v.unit}. Set`}>{text}</button>
+      <button class="axis-value" disabled={!live || inCycle(phase.value)} onClick={() => setPosition(axis, text)} aria-label={`${axis.toUpperCase()} ${text} ${v.unit}. Set`}>{text}</button>
       <div class="axis-keys">
-        <button class="key" disabled={!live} onClick={() => zero(axis)}>Zero</button>
-        <button class="key" disabled={!live} onClick={() => setPosition(axis, text)}>Set</button>
+        <button class="key" disabled={!live || inCycle(phase.value)} onClick={() => zero(axis)}>Zero</button>
+        <button class="key" disabled={!live || inCycle(phase.value)} onClick={() => setPosition(axis, text)}>Set</button>
         <button class="key key-quiet" data-warn={live && !homed} disabled={!canHome(phase.value)} onClick={() => { homing.value = axis; }}>{homed ? "Limits on" : "Limits off"}</button>
       </div>
     </section>
@@ -42,7 +43,7 @@ function ToolChip() {
       <button class="key chip" onClick={() => setOpen(true)}><span>Tool</span><strong>{active ? `T${active.number} ${active.label}` : "None"}</strong></button>
       {open && (
         <Sheet title="Tool" close={() => setOpen(false)}>
-          <p>{tools.value.length ? "Selecting a tool shifts the readout by its offsets." : "There are no tools yet. Add them in the panel."}</p>
+          <p>{tools.value.length ? "Selecting a tool shifts the readout by its offsets." : "There are no tools yet. Add them under Settings."}</p>
           <div class="sizes">
             {tools.value.map((t) => (
               <button class="key chip" disabled={!free} aria-pressed={t.number === activeTool.value} onClick={() => { selectTool(t.number); setOpen(false); }}>
@@ -102,40 +103,46 @@ function FeedSetup() {
   );
 }
 
-const JOBS: [Job, string][] = [["turn", "Turn"], ["thread", "Thread"], ["feed", "Feed"]];
+const JOBS: [Job, string][] = [["turn", "Turn"], ["thread", "Thread"], ["feed", "Feed"], ["cycle", "Cycles"]];
 
 export function Run() {
   const [jogging, jog] = useState(false);
   const p = phase.value, w = words();
   const free = canStart(p);
   const showJog = jogging && (free || p === "jog");
+  const now = inCycle(p) ? "cycle" : job.value;
+  const page = now === "cycle" && settingUp();
   return (
-    <div class="run" data-phase={p}>
+    <div class="run" data-phase={p} data-page={page}>
       <nav>
-        <Choice<Job> label="Job" value={job.value} options={JOBS} disabled={!free && p !== "offline"} pick={(j) => { job.value = j; }} />
+        <Choice<Job> label="Job" value={now} options={JOBS} disabled={!free && p !== "offline"} pick={(j) => { job.value = j; }} />
         {simulated.value && <span class="sim">Simulated machine</span>}
         <button class="key key-quiet" onClick={() => { unit.value = unit.value === "mm" ? "in" : "mm"; }} aria-label={`Units: ${unit.value}. Change`}>{unit.value}</button>
-        <button class="key key-quiet" onClick={() => { view.value = "panel"; }}>Panel</button>
+        <button class="key key-quiet" onClick={() => { view.value = "panel"; }}>Settings</button>
       </nav>
+      {page ? <CyclePage /> : <>
       <div class="axes"><Axis axis="x" /><Axis axis="z" /></div>
       <div class="stage">
         <header>
           <div role="status"><h1>{w.title}</h1><p>{w.detail}</p></div>
-          <button class="work" onClick={() => { workSheet.value = true; }}>Workpiece Ø {short(length(work.value.d, unit.value))} × {short(length(work.value.len, unit.value))} {unit.value}</button>
+          <button class="work" disabled={inCycle(p)} onClick={() => { workSheet.value = true; }}>Workpiece Ø {short(length(work.value.d, unit.value))} × {short(length(work.value.len, unit.value))} {unit.value}</button>
           <p class="rpm"><strong>{p === "offline" ? "\u2013" : Math.round(last.value?.rpm ?? 0)}</strong> rpm</p>
         </header>
         <Lathe />
       </div>
+      </>}
       <footer>
         {showJog ? <JogKeys close={() => jog(false)} /> : (
           <div class="setup">
-            {job.value === "turn" ? <TurnSetup /> : job.value === "thread" ? <ThreadSetup /> : <FeedSetup />}
+            {now === "cycle" ? <CycleSetup /> : now === "turn" ? <TurnSetup /> : now === "thread" ? <ThreadSetup /> : <FeedSetup />}
+            {now === "cycle" && free && <ToolChip />}
             {free && <button class="key key-quiet" onClick={() => jog(true)}>Jog</button>}
           </div>
         )}
         <div class="actions"><Actions noStart={showJog} /></div>
       </footer>
       <Dialogs />
+      <CycleSheets />
     </div>
   );
 }

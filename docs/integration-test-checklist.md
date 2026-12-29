@@ -6,7 +6,7 @@
 - [ ] USB-C/A cable connecting Pico W to tablet
 - [ ] Spindle encoder wired to GP2/GP3/GP4
 - [ ] X-axis scale wired to GP5/GP6
-- [ ] E-stop button wired to GP14 (NC, active low)
+- [ ] E-stop: one normally closed contact between GP14 and ground, the other in the drives' enable or power
 - [ ] Engage/feed hold/cycle start buttons on GP15/GP16/GP17
 
 ## Connection
@@ -43,7 +43,7 @@
 - [ ] The slide stops within the distance shown beside the keys
 
 ## Configuration
-- [ ] Panel → Settings shows the parameters of the Pico W
+- [ ] Settings → Machine settings shows the parameters of the Pico W
 - [ ] Editing a value marks it as dirty
 - [ ] SAVE sends changed values and persists to flash
 - [ ] Derived values (z_steps_per_mm) update after save
@@ -52,6 +52,8 @@
 ## Safety
 - [ ] E-stop triggers ALARM state on tablet display, also when idle
 - [ ] RESET is refused while the E-stop is still pressed
+- [ ] Unplugging the wire at GP14 raises the same alarm, and RESET is refused until it is back
+- [ ] The E-stop stops the drives with the Pico unplugged
 - [ ] Turning the spindle does not trigger the E-stop
 - [ ] LED blinks fast during alarm, slow heartbeat normally
 - [ ] Releasing the E-stop and pressing RESET clears the alarm; no axis moves
@@ -73,7 +75,7 @@ See `docs/els-bring-up.md` for the full step-by-step procedure. This section is 
 - [ ] Spindle encoder on GP2/GP3 (quad) / GP4 (index), 1000+ PPR optical
 - [ ] LS 486C X-axis scale: Ua1+→GP5, Ua2+→GP6, Ua0+→GP7 via 1kΩ/2kΩ dividers
       (or YL-128 MAX490 modules × 3 for proper RS-422 receive; 3.3V VCC bench, 5V production)
-- [ ] E-stop wired to GP14 (active low)
+- [ ] E-stop wired as above (without a switch the controller stays in alarm; on the bench, join GP14 to ground)
 - [ ] Engage / feed-hold / cycle-start buttons on GP15 / GP16 / GP17
 - [ ] Logic analyser or oscilloscope available for step pulse verification
 
@@ -129,4 +131,38 @@ See `docs/els-bring-up.md` for the full step-by-step procedure. This section is 
 ### Step 8 — E-stop
 - [ ] LA on the step pins GP8, GP11 and GP18: no pulse at power-up, and none after an alarm or the E-stop except one that is already in progress; no pulse shorter than 2.5 µs (5 µs on GP18)
 - [ ] Trigger E-stop during threading → state = FAULT, Z stops immediately
+- [ ] Unplug the GP14 wire during a jog → the same
+- [ ] Motors and VFD running for 5 minutes: no false E-stop. If there is one, add 1 kΩ from GP14 to 3.3 V and 100 nF to ground at the Pico
 - [ ] `CMD_RESET_FAULT` clears to IDLE
+
+## Turning cycles
+
+Do these after the ELS bring-up and the E-stop test. Start **without a workpiece and with the tool well away from the chuck**, then in plastic or aluminium, and keep a hand on feed hold. Set the machine zero of Z and X first.
+
+### Without cutting
+
+- [ ] Check refuses while Z or X has no machine zero, and names the pass when a limit is in the way
+- [ ] Start refuses while the spindle stands, runs backward, or runs at another speed
+- [ ] GP17 starts, continues after a pause and resumes after a hold; holding it down does nothing more
+- [ ] Feed hold in a pass stops the slide; Resume ends the pass at the same Z
+- [ ] Stop moves X clear (with an X motor) and releases the drives
+- [ ] E-stop and its unplugged wire stop a running cycle at once, and it has to be checked again
+- [ ] Unplug the USB cable in a pass: the slide stops within about 2 s
+- [ ] Stop the spindle in a pass: the slide stops with it, and the cycle holds after 2 s
+- [ ] With an indicator: Z ends within 0.05 mm of the same place in ten passes. Set `z_backlash_mm` and `x_backlash_mm` until the position hold no longer comes up
+
+### X by hand
+
+- [ ] Ø 30 to Ø 24 × 40 mm: the screen asks for each diameter, and Start stays locked until X is there
+- [ ] Turning X inward during a pass makes the cycle hold
+- [ ] M12 × 1.75 over all passes stays in one groove, and a nut fits
+
+### X with a motor
+
+- [ ] X moves the right way: a positive move goes away from the centre
+- [ ] The diameter is within 0.03 mm over five parts
+- [ ] The tool leaves a thread cleanly, and Z stops before the shoulder
+- [ ] Feed hold in a thread pulls the tool out, and Resume meets the same groove
+- [ ] A 5° taper is within 0.05° over 40 mm, also after a feed hold
+- [ ] A groove is within 0.05 mm in width and depth
+- [ ] Parting off stops before the last 2 mm, and the part comes off cleanly

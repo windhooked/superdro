@@ -81,6 +81,14 @@ typedef struct {
         int64_t  ratio_den;
         uint8_t  starts;
     } thread_table[64];
+
+    // ---- Added in version 2 of the stored settings. Only append below. ----
+
+    float    x_max_speed_mm_s;
+    float    x_accel_mm_s2;
+    float    x_backlash_mm;
+    float    position_tolerance_mm;     // cycles: how far scale and steps may differ at rest
+    bool     x_motor;                   // the cross slide is driven by a motor
 } machine_config_t;
 
 // Get pointer to active config (read-only outside config module)

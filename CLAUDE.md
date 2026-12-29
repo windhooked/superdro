@@ -58,9 +58,20 @@ superdro/
 - [x] `src/els.c/.h` — shim API: `els_set_pitch`, `els_engage`, `els_disengage`, `els_feed_hold`, `els_resume`
 - [x] `src/config.c` — flash buffer enlarged to sector size; `config_get_mutable()` for dynamic thread table
 - [x] `src/stepper.c/.h` — multi-axis refactor (Z/X/C), PIO Z stepper driver
-- [x] `firmware/test/` — full unit test suite (15 targets), host-compiled with mocked Pico SDK
+- [x] `firmware/test/` — full unit test suite, host-compiled with mocked Pico SDK
 - [ ] `src/protocol.c` — new JSON command parsers (arm, feed, jog, disengage, feed_hold, resume, reset_fault) + new status fields
 - [ ] Hardware bring-up (see `docs/els-bring-up.md`)
+
+### Implementation Status (Phase 3 — Conversational turning)
+
+Spec: `docs/conversational-turning.md`. The UI plans the passes, the controller checks and runs them.
+
+- [x] `src/mover.c/.h` — straight moves to an exact position, on Z, X or both
+- [x] `src/cycle.c/.h` — loads, checks and runs the blocks; states CYCLE_READY / RUN / WAIT / HOLD / STOP
+- [x] `src/protocol.c` — `cycle_*` commands, `alive`, `cyc` in the status
+- [x] `webapp/internal/serial/simcycle.go` — the same on the simulated lathe
+- [x] `webapp/ui/src/plan.ts`, `cutting.ts`, `cycles.ts`, `CycleView.tsx`, `Path.tsx`, `Cutaway.tsx`, `solid.ts`, `dims.ts` — planner, suggested values, state, screens, tool path, the part cut open with its dimensions
+- [ ] On the machine (see `docs/integration-test-checklist.md`)
 
 ## Key Hardware Decisions
 
@@ -71,7 +82,7 @@ superdro/
   - Short bench leads: connect Ua1+/Ua2+/Ua0+ directly via 1kΩ/2kΩ divider to GPIO (passive, no IC)
   - YL-128 VCC: 3.3V works for bench test (out of spec); 5V + dividers for production
 - Z-axis: Glass scale or magnetic encoder (quadrature on GP20/GP21) + CL57T closed-loop stepper (step/dir on GP8/GP9)
-- E-stop: GP14 (active low, HW pull-up)
+- E-stop: GP14, normally closed switch to ground, internal pull-up: high = pressed or broken wire. A second contact cuts the drives without firmware. On the bench without a switch, join GP14 to ground
 - Physical buttons: GP15 (engage), GP16 (feed hold), GP17 (cycle start)
 
 ## Firmware Conventions
@@ -92,7 +103,7 @@ superdro/
 ## UI Conventions (`webapp/ui`)
 
 - One UI for browser and tablet. `link.ts` picks the WebSocket or the tablet's USB bridge; both carry the controller's own JSON
-- Run view (one job, large digits, live picture) and panel view (setup, tools, charts, settings)
+- Run view (one job, large digits, live picture) and panel view, called "Settings" on the screen (setup, tools, charts, machine settings)
 - The background shows the machine's phase. Take it from `phaseOf()` (`els_state`): the controller's `state` says `idle` while armed and in power feed
 - Starting needs a machine at rest and is locked for 0.7 s after each change; jog keys move only while held
 - Numbers are entered with the number pad (`askNumber`), in the unit on display

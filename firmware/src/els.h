@@ -60,4 +60,7 @@ void els_button_feed_hold(void);   // hold, or resume when held
 // Status (Core 1 reads)
 const els_status_t *els_status_read(void);
 
+// Cycle start button: starts a cycle that is ready, continues one that waits or holds
+void els_button_cycle_start(void);
+
 #endif // ELS_H

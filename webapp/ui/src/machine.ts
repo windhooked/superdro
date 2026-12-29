@@ -15,9 +15,22 @@ export interface Status {
   x_mach?: number | null; // machine coordinates, null until homed
   z_mach?: number | null;
   estop?: boolean;
+  cyc?: CycleStatus; // while a turning cycle is loaded
+  cyc_done?: number; // the last one that came to its end
 }
 
-export type Phase = "offline" | "estop" | "fault" | "armed" | "thread" | "feed" | "held" | "jog" | "busy" | "idle";
+export interface CycleStatus {
+  id: number;
+  blk: number; // the block that runs
+  n: number;
+  wait: "none" | "pass" | "measure" | "part" | "dial" | "clear";
+  why: "none" | "operator" | "screen" | "spindle" | "position" | "x_moved"; // it holds
+  pause: boolean;
+  off?: [number, number]; // scale minus motor, X and Z in um
+}
+
+export type Phase = "offline" | "estop" | "fault" | "armed" | "thread" | "feed" | "held" | "jog" | "busy" | "idle"
+  | "ready" | "cycle" | "wait" | "paused" | "stopping"; // turning cycles
 
 /**
  * The machine's phase. It follows els_state: `state` says "idle" while a thread is armed and
@@ -36,6 +49,11 @@ export function phaseOf(s: Status | null): Phase {
     case "feed_hold": return "held";
     case "feed_engaged": return "feed";
     case "jog": return "jog";
+    case "cycle_ready": return "ready";
+    case "cycle_run": return "cycle";
+    case "cycle_wait": return "wait";
+    case "cycle_hold": return "paused";
+    case "cycle_stop": return "stopping";
     default: return "busy";
   }
 }
@@ -43,6 +61,7 @@ export function phaseOf(s: Status | null): Phase {
 export const canStart = (p: Phase) => p === "idle";
 export const canHome = (p: Phase) => p === "idle" || p === "fault";
 export const underPower = (p: Phase) => p === "thread" || p === "feed" || p === "held" || p === "armed";
+export const inCycle = (p: Phase) => p === "ready" || p === "cycle" || p === "wait" || p === "paused" || p === "stopping";
 
 const FAULTS: Record<string, string> = {
   backlog: "The slide could not keep up with the spindle.",

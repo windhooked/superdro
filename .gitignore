@@ -18,6 +18,8 @@ firmware/test/test_ramp
 firmware/test/test_ratio
 firmware/test/test_softlimit
 firmware/test/test_fsm
+firmware/test/test_mover
+firmware/test/test_cycle
 firmware/test/test_multistart
 firmware/test/test_spindle
 firmware/test/test_status

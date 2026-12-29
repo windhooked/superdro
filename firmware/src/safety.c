@@ -24,6 +24,12 @@ static button_t btn_cycle_start;
 static uint32_t led_last_ms;
 static bool led_on;
 
+// The switch is normally closed and connects GP14 to ground. Pressing it opens the
+// contact and the pull-up takes the pin high; so does a broken or unplugged wire.
+static inline bool estop_open(void) {
+    return gpio_get(PIN_ESTOP);
+}
+
 static void estop_isr(uint gpio, uint32_t events) {
     (void)events;
     // The SDK keeps one GPIO callback per core, shared by every pin
@@ -46,15 +52,15 @@ void safety_init(void) {
     estop_triggered = false;
     alarm_state = false;
 
-    // E-stop: GP14, active low with hardware pull-up
+    // E-stop: GP14, high = pressed
     gpio_init(PIN_ESTOP);
     gpio_set_dir(PIN_ESTOP, GPIO_IN);
     gpio_pull_up(PIN_ESTOP);
     gpio_set_irq_enabled_with_callback(PIN_ESTOP,
-        GPIO_IRQ_EDGE_FALL, true, estop_isr);
+        GPIO_IRQ_EDGE_RISE, true, estop_isr);
 
     // Check if E-stop is already active at boot
-    if (!gpio_get(PIN_ESTOP)) {
+    if (estop_open()) {
         estop_triggered = true;
         alarm_state = true;
     }
@@ -77,7 +83,7 @@ void safety_watchdog_feed(void) {
 
 bool safety_estop_active(void) {
     // Also check current pin state (hardware may have changed)
-    if (!gpio_get(PIN_ESTOP)) {
+    if (estop_open()) {
         estop_triggered = true;
         alarm_state = true;
     }
@@ -89,8 +95,8 @@ bool safety_alarm_active(void) {
 }
 
 bool safety_alarm_clear(void) {
-    // Only clear if E-stop is released (pin high = not active)
-    if (!gpio_get(PIN_ESTOP)) return false;
+    // Only clear if E-stop is released
+    if (estop_open()) return false;
     estop_triggered = false;
     alarm_state = false;
     // Pressed again while clearing: safety_estop_active() re-latches from the pin

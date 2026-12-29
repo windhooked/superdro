@@ -145,7 +145,7 @@ GP11 - (reserved: X Step)      (PIO 1, SM 1, future)
 GP12 - (reserved: X Direction) (future)
 GP13 - (reserved: X Enable)    (future)
 
-GP14 - E-stop input            (interrupt, active low, HW pull-up)
+GP14 - E-stop input            (interrupt, NC switch to ground, pull-up: high = pressed)
 GP15 - Engage/disengage button (interrupt, active low)
 GP16 - Feed hold button        (interrupt, active low)
 GP17 - Cycle start button      (interrupt, active low)
@@ -226,7 +226,7 @@ axis_position_t z_axis_read(void);
 | Z stepper driver | CL57T closed-loop | $40-60 |
 | Timing belt + pulleys | GT2/HTD 3M, 1:1 ratio for 6mm leadscrew | $15-25 |
 | 10" Android tablet | USB OTG required | $100-150 |
-| E-stop button | Panel mount, NC | $5 |
+| E-stop button | Panel mount, latching, 2 × NC | $5 |
 | Momentary buttons ×3 | Engage, feed hold, cycle start | $5-10 |
 | Power supply | 48V stepper + 5V Pico | $20-30 |
 | Enclosure, connectors, wiring | | $20-30 |
@@ -292,7 +292,7 @@ pio_set_step_freq(step_freq);
 
 ### Phase 3 — Conversational Turning
 
-**Goal**: Canned cycles on Android, executed by Pico. **Requires X stepper.**
+**Goal**: Canned cycles on Android, executed by Pico. **Replaced by `docs/conversational-turning.md`**, which also works without an X stepper for turning, facing and threads.
 
 | Operation | Description |
 |---|---|
@@ -400,8 +400,7 @@ States: `idle`, `jogging`, `threading`, `cycle`, `feed_hold`, `alarm`
 {"cmd":"set_retract","mode":"spring"}
 {"cmd":"engage"}
 {"cmd":"disengage"}
-{"cmd":"cycle_start","op":"face","params":{"start_x":25.0,"end_x":0,"feed":0.15,"mode":"mm_rev"}}
-{"cmd":"cycle_start","op":"thread","params":{"pitch":1.5,"dir":"rh","start_z":0,"end_z":-20,"depth":0.92,"passes":6,"retract":"spring"}}
+{"cmd":"cycle_begin", ...}   // turning cycles: see docs/conversational-turning.md, section 8.3
 {"cmd":"feed_hold"}
 {"cmd":"abort"}
 {"cmd":"set_offset","tool":1,"x":0.0,"z":(USB or BLE) 0.0}
@@ -439,7 +438,7 @@ Android app has a "Machine Setup" screen that reads/writes these values.
 
 | Layer | Mechanism |
 |---|---|
-| **Hardware** | E-stop NC → CL57T enable line AND Pico W GP14. Motor power killed independent of firmware |
+| **Hardware** | E-stop with two NC contacts: one cuts the CL57T enable or motor power without firmware, the other connects Pico W GP14 to ground. A broken wire also stops the machine |
 | **Firmware** | Soft limits on all moves. Feed hold = controlled decel. Abort = retract X, stop Z |
 | **Watchdog** | Pico W watchdog resets if Core 0 stalls → all steppers disabled |
 | **Comms loss** | USB loss = immediate feed hold (primary). BLE loss (Phase 4) = fallback to hardcoded defaults, finish current pass, then hold. Reconnect via USB recommended. |
@@ -620,7 +619,7 @@ lathe-controller/
 - **Blocked by**: #4
 
 #### Task 6 — Safety module (`safety.c/.h`)
-- E-stop input on GP14 (interrupt, active low, HW pull-up) → sets alarm state
+- E-stop input on GP14 (interrupt, NC switch to ground, HW pull-up: high = pressed) → sets alarm state
 - Watchdog timer → resets Pico W if Core 0 stalls
 - Comms loss detection (no heartbeat 2s → alarm, wired now for Phase 2)
 - Alarm state management and reporting to Android

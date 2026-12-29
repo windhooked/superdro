@@ -1,4 +1,6 @@
 #include "els_fsm.h"
+#include "els_slave.h"
+#include "cycle.h"
 #include "els_engine.h"
 #include "els_ramp.h"
 #include "follow.h"
@@ -92,6 +94,7 @@ static void __not_in_flash_func(enter_fault)(els_fault_code_t code) {
     s_state = ELS_STATE_FAULT;
     s_fault = code;
     s_stop  = STOP_NONE;
+    cycle_abort();
     follow_start(&s_slave[AXIS_Z].speed);
     follow_start(&s_slave[AXIS_X].speed);
     stepper_stop(AXIS_Z);
@@ -170,8 +173,7 @@ static bool __not_in_flash_func(advance_or_fault)(stepper_axis_t ax_id) {
 }
 
 // Speed and acceleration limits, in steps/s and steps/s^2.
-// There are no X settings for these, so X uses the Z speed and acceleration.
-static bool motion_limits(stepper_axis_t axis, float *rate, float *accel) {
+bool els_axis_limits(stepper_axis_t axis, float *rate, float *accel) {
     const machine_config_t *cfg = config_get_all();
     if (axis == AXIS_C) {
         *rate  = (float)cfg->c_max_step_rate;
@@ -179,15 +181,15 @@ static bool motion_limits(stepper_axis_t axis, float *rate, float *accel) {
     } else {
         float per_mm = (axis == AXIS_Z) ? cfg->z_steps_per_mm : cfg->x_steps_per_mm;
         float cap    = (float)((axis == AXIS_Z) ? cfg->z_max_step_rate : cfg->x_max_step_rate);
-        *rate  = cfg->z_max_speed_mm_s * per_mm;
-        *accel = cfg->z_accel_mm_s2 * per_mm;
+        *rate  = (axis == AXIS_Z ? cfg->z_max_speed_mm_s : cfg->x_max_speed_mm_s) * per_mm;
+        *accel = (axis == AXIS_Z ? cfg->z_accel_mm_s2 : cfg->x_accel_mm_s2) * per_mm;
         if (*rate > cap) *rate = cap;
     }
     return *rate > 0.0f && *accel > 0.0f;
 }
 
 static bool jog_limits(stepper_axis_t axis, float *rate, float *accel) {
-    if (!motion_limits(axis, rate, accel)) return false;
+    if (!els_axis_limits(axis, rate, accel)) return false;
     if (axis != AXIS_C && !travel_homed(axis)) {
         // Nothing would stop a jog at the end of travel: keep it slow
         const machine_config_t *cfg = config_get_all();
@@ -197,11 +199,23 @@ static bool jog_limits(stepper_axis_t axis, float *rate, float *accel) {
     return true;
 }
 
+// Worked out from the present settings every time, so that a changed belt, leadscrew or
+// encoder always counts.
+bool els_thread_ratio(float pitch_mm, int64_t *num, int64_t *den) {
+    const machine_config_t *cfg = config_get_all();
+    int64_t pitch = (int64_t)(pitch_mm * 10000.0f + 0.5f);
+    int64_t screw = (int64_t)(cfg->z_leadscrew_pitch_mm * 10000.0f + 0.5f);
+    int64_t belt  = (int64_t)(cfg->z_belt_ratio * 100000.0f + 0.5f);
+    *num = pitch * cfg->z_steps_per_rev * belt;
+    *den = screw * cfg->spindle_counts_per_rev * 100000;
+    return *num > 0 && *den > 0;
+}
+
 // Get an axis ready to follow the spindle at num/den steps per count.
 static bool slave_axis(stepper_axis_t axis, int64_t num, int64_t den) {
     const machine_config_t *cfg = config_get_all();
     float rate, accel;
-    if (!motion_limits(axis, &rate, &accel)) return false;
+    if (!els_axis_limits(axis, &rate, &accel)) return false;
     if (!follow_init(&s_slave[axis].speed, rate, accel)) return false;
     travel_begin(axis);
     if (!els_engine_axis_init(&s_engine[axis], axis, num, den,
@@ -328,6 +342,16 @@ static void __not_in_flash_func(begin_stop)(bool release) {
     stop_step();      // an axis that is not moving has stopped already
 }
 
+// Stop in the thread, noting how far the axis is behind the spindle
+static void __not_in_flash_func(hold_thread)(void) {
+    const els_axis_state_t *ax = &s_engine[AXIS_Z];
+    s_owed = (int64_t)ax->backlog * ax->ratio_den + ax->accumulator;
+    if (s_slave[AXIS_Z].reverse) s_owed = -s_owed;
+    s_owed -= (int64_t)s_behind * ax->ratio_num;
+    s_resume_pending = false;
+    begin_stop(false);
+}
+
 // Keep count of what a held thread owes, through the slowing down and the wait. Once a
 // resume is requested, carry on when that is a whole number of turns: the tool then meets
 // the same groove. Those turns are dropped, the rest is left to the engine.
@@ -357,6 +381,75 @@ static void __not_in_flash_func(resume_feed)(void) {
     s_state = s_held_state;
 }
 
+// ---- For the turning cycles ----
+
+int32_t __not_in_flash_func(els_spindle_delta)(void) {
+    return s_spindle_delta;
+}
+
+float __not_in_flash_func(els_spindle_forward_rate)(void) {
+    return spindle_direction() > 0 ? (float)s_spindle_rate : 0.0f;
+}
+
+bool __not_in_flash_func(els_thread_begin)(int64_t num, int64_t den, bool left_hand, uint32_t offset) {
+    if (!slave_axis(AXIS_Z, num, den)) return false;
+    s_slave[AXIS_Z].reverse = !left_hand;          // toward the chuck
+    s_behind = 0;
+    spindle_arm_start_offset(offset);
+    return true;
+}
+
+// The thread is measured from the index
+static void __not_in_flash_func(thread_engage)(void) {
+    s_behind = 0;
+    spindle_index_latch_clear();
+    els_engine_axis_reset(&s_engine[AXIS_Z]);
+}
+
+els_fault_code_t __not_in_flash_func(els_thread_wait)(bool *engaged) {
+    if (spindle_index_fault()) return ELS_FAULT_INDEX_LOST;
+    *engaged = spindle_index_latched();
+    if (*engaged) thread_engage();
+    else if (!thread_progress()) return ELS_FAULT_REVERSAL;
+    return ELS_FAULT_NONE;
+}
+
+els_fault_code_t __not_in_flash_func(els_thread_follow)(void) {
+    if (spindle_index_fault()) return ELS_FAULT_INDEX_LOST;
+    if (!thread_progress()) return ELS_FAULT_REVERSAL;
+    return advance_axis(AXIS_Z);
+}
+
+int32_t __not_in_flash_func(els_thread_position)(void) {
+    return s_engine[AXIS_Z].position;
+}
+
+float __not_in_flash_func(els_thread_stopping_steps)(void) {
+    const follow_t *f = &s_slave[AXIS_Z].speed;
+    return f->v * f->v / (2.0f * f->accel);
+}
+
+void __not_in_flash_func(els_thread_brake)(void) {
+    begin_stop(false);
+}
+
+bool __not_in_flash_func(els_thread_at_rest)(void) {
+    return s_stop == STOP_NONE;
+}
+
+void __not_in_flash_func(els_thread_hold)(void) {
+    hold_thread();
+}
+
+bool __not_in_flash_func(els_thread_resume_ready)(bool wanted) {
+    s_resume_pending = wanted;
+    if (!thread_resume_ready()) return false;
+    s_resume_pending = false;
+    s_behind = 0;
+    follow_start(&s_slave[AXIS_Z].speed);
+    return true;
+}
+
 // Runs from RAM only, touching nothing in flash, until Core 1 is done.
 static void __no_inline_not_in_flash_func(park_core0)(void) {
     uint32_t irq = save_and_disable_interrupts();
@@ -374,6 +467,12 @@ static void __not_in_flash_func(process_command)(uint32_t word) {
     uint32_t payload    = word & 0x00FFFFFFu;
 
     const machine_config_t *cfg = config_get_all();
+
+    if (cycle_state(s_state) || op == CMD_CYCLE_READY) {
+        els_state_t next = cycle_command(op, payload, s_state);
+        if (s_state != ELS_STATE_FAULT) s_state = next;    // slowing down can raise an alarm
+        return;
+    }
 
     switch (op) {
     case CMD_ARM_THREADING: {
@@ -507,16 +606,10 @@ static void __not_in_flash_func(process_command)(uint32_t word) {
         // Stops every kind of motion
         if (s_stop == STOP_RELEASE) break; // already stopping for good
         switch (s_state) {
-        case ELS_STATE_THREADING_ENGAGED: {
-            const els_axis_state_t *ax = &s_engine[AXIS_Z];
-            s_owed = (int64_t)ax->backlog * ax->ratio_den + ax->accumulator;
-            if (s_slave[AXIS_Z].reverse) s_owed = -s_owed;
-            s_owed -= (int64_t)s_behind * ax->ratio_num;
-            s_resume_pending = false;
+        case ELS_STATE_THREADING_ENGAGED:
             s_state = ELS_STATE_THREADING_HOLD;
-            begin_stop(false);
+            hold_thread();
             break;
-        }
         case ELS_STATE_THREADING_HOLD:
         case ELS_STATE_FEED_HOLD:
             s_resume_pending = false;
@@ -552,7 +645,7 @@ static void __not_in_flash_func(process_command)(uint32_t word) {
         break;
 
     case CMD_RESET_FAULT:
-        // Refused while the E-stop is still pressed
+        // Refused while the E-stop is still pressed or disconnected
         if (s_state == ELS_STATE_FAULT && safety_alarm_clear()) {
             s_fault = ELS_FAULT_NONE;
             s_state = ELS_STATE_IDLE;
@@ -580,6 +673,7 @@ void els_fsm_init(void) {
     s_jog_ramp.phase = JOG_RAMP_IDLE;
     memset(s_engine, 0, sizeof(s_engine));
     travel_init();
+    cycle_init();
 
     memset(s_slave, 0, sizeof(s_slave));
     els_ramp_init(&s_c_ramp, cfg->c_ramp_min_delay, 2500000u, cfg->c_ramp_delta);
@@ -619,9 +713,7 @@ void __not_in_flash_func(els_fsm_step)(void) {
             break;
         }
         if (spindle_index_latched()) {
-            s_behind = 0;      // the thread is measured from here
-            spindle_index_latch_clear();
-            els_engine_axis_reset(&s_engine[AXIS_Z]);
+            thread_engage();
             s_state = ELS_STATE_THREADING_ENGAGED;
             // fall through to advance on this tick
         } else {
@@ -698,6 +790,18 @@ void __not_in_flash_func(els_fsm_step)(void) {
         if (delay != UINT32_MAX) {
             stepper_push(AXIS_C, delay);
         }
+        break;
+    }
+
+    case ELS_STATE_CYCLE_READY:
+    case ELS_STATE_CYCLE_RUN:
+    case ELS_STATE_CYCLE_WAIT:
+    case ELS_STATE_CYCLE_HOLD:
+    case ELS_STATE_CYCLE_STOP: {
+        els_fault_code_t fault = ELS_FAULT_NONE;
+        els_state_t next = cycle_step(s_state, &fault);
+        if (fault != ELS_FAULT_NONE) enter_fault(fault);
+        else if (s_state != ELS_STATE_FAULT) s_state = next;
         break;
     }
 

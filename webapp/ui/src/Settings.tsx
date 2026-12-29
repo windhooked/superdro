@@ -22,8 +22,8 @@ const GROUPS: [string, Param[]][] = [
     { key: "z_steps_per_rev", label: "Motor steps per turn", min: 1, max: 65535, whole: true },
     { key: "z_belt_ratio", label: "Belt ratio", min: 0.01, max: 100 },
     { key: "z_steps_per_mm", label: "Steps per mm", fixed: true },
-    { key: "z_max_speed_mm_s", label: "Highest speed, Z and X", unit: "mm/s", min: 0.1, max: 1000 },
-    { key: "z_accel_mm_s2", label: "Acceleration, Z and X", unit: "mm/s²", min: 1, max: 10000 },
+    { key: "z_max_speed_mm_s", label: "Highest speed", unit: "mm/s", min: 0.1, max: 1000 },
+    { key: "z_accel_mm_s2", label: "Acceleration", unit: "mm/s²", min: 1, max: 10000 },
     { key: "z_backlash_mm", label: "Backlash", unit: "mm", min: 0, max: 10 },
   ]],
   ["X scale and travel", [
@@ -33,10 +33,17 @@ const GROUPS: [string, Param[]][] = [
     { key: "x_travel_max_mm", label: "Travel limit outward", unit: "mm", signed: true },
   ]],
   ["X drive", [
+    { key: "x_motor", label: "Cross slide has a motor" },
     { key: "x_leadscrew_pitch_mm", label: "Leadscrew pitch", unit: "mm", min: 0.1, max: 100 },
     { key: "x_steps_per_rev", label: "Motor steps per turn", min: 1, max: 65535, whole: true },
     { key: "x_belt_ratio", label: "Belt ratio", min: 0.01, max: 100 },
     { key: "x_steps_per_mm", label: "Steps per mm", fixed: true },
+    { key: "x_max_speed_mm_s", label: "Highest speed", unit: "mm/s", min: 0.1, max: 1000 },
+    { key: "x_accel_mm_s2", label: "Acceleration", unit: "mm/s²", min: 1, max: 10000 },
+    { key: "x_backlash_mm", label: "Backlash", unit: "mm", min: 0, max: 10 },
+  ]],
+  ["Cycles", [
+    { key: "position_tolerance_mm", label: "Scale and motor may differ by", unit: "mm", min: 0.005, max: 1 },
   ]],
   ["Threading", [
     { key: "thread_compound_angle", label: "Compound angle", unit: "°", min: 0, max: 60 },

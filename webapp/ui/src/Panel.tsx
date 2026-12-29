@@ -1,6 +1,6 @@
-// The panel view: everything about the machine and its setup on one page.
+// The panel view, "Settings" on the screen: everything about the machine and its setup on one page.
 
-import type { ComponentChildren } from "preact";
+import { Fragment, type ComponentChildren } from "preact";
 import { Actions, threadText, words } from "./Actions";
 import { Charts } from "./Charts";
 import { Dialogs, PassTable, setPosition, threadSheet, zero } from "./dialogs";
@@ -63,6 +63,9 @@ function Position() {
   );
 }
 
+/** A size typed in, or nothing when it is not one. */
+const size = (text: string) => (text.trim() !== "" && Number(text) >= 0 ? Number(text) : undefined);
+
 function Tools() {
   const list = tools.value, live = phase.value !== "offline", free = canStart(phase.value);
   const change = (i: number, more: Partial<(typeof list)[number]>) => { tools.value = list.map((t, j) => (j === i ? { ...t, ...more } : t)); };
@@ -73,8 +76,8 @@ function Tools() {
         <table class="table">
           <thead><tr><th>Tool</th><th>Name</th><th>X offset</th><th>Z offset</th><th /></tr></thead>
           <tbody>
-            {list.map((t, i) => (
-              <tr key={t.number} aria-current={t.number === activeTool.value}>
+            {list.map((t, i) => (<Fragment key={t.number}>
+              <tr aria-current={t.number === activeTool.value}>
                 <th>T{t.number}</th>
                 <td><input class="input input-sm" aria-label={`Name of tool ${t.number}`} value={t.label} onChange={(e) => change(i, { label: e.currentTarget.value })} /></td>
                 <td>{at("x", t.xOffset)}</td><td>{at("z", t.zOffset)}</td>
@@ -87,7 +90,15 @@ function Tools() {
                   }}>Remove</button>
                 </td>
               </tr>
-            ))}
+              <tr class="edge"><td /><td colSpan={4}>
+                <label>Edge <select class="select select-sm" value={t.type ?? "hss"} onChange={(e) => change(i, { type: e.currentTarget.value as "hss" | "carbide" })}>
+                  <option value="hss">HSS</option><option value="carbide">Carbide</option></select></label>
+                <label>Nose radius <input class="input input-sm" type="number" min="0" step="0.1" value={t.nose ?? ""} placeholder={t.type === "carbide" ? "0.4" : "0.2"}
+                  onChange={(e) => change(i, { nose: size(e.currentTarget.value) })} /> mm</label>
+                <label>Width for grooving <input class="input input-sm" type="number" min="0" step="0.1" value={t.width ?? ""} placeholder="3"
+                  onChange={(e) => change(i, { width: size(e.currentTarget.value) || undefined })} /> mm</label>
+              </td></tr>
+            </Fragment>))}
           </tbody>
         </table>
       ) : <p class="quiet">No tools yet. Add one, then touch it off to store its offsets.</p>}
@@ -122,7 +133,7 @@ export function Panel() {
           </Card>
           <Tools />
         </div>
-        <Card title="Settings" cls="across"><Settings /></Card>
+        <Card title="Machine settings" cls="across"><Settings /></Card>
       </main>
       <Dialogs />
     </div>

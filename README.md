@@ -57,7 +57,7 @@ Raspberry Pi Pico W-based lathe controller combining DRO (digital readout), elec
 | GP8 | Z step (PIO 1, SM 0) |
 | GP9 | Z direction |
 | GP10 | Z enable |
-| GP14 | E-stop (active low, hardware pull-up) |
+| GP14 | E-stop: normally closed switch to ground (high = pressed or broken wire) |
 | GP15 | Engage / disengage |
 | GP16 | Feed hold |
 | GP17 | Cycle start |
@@ -128,7 +128,7 @@ CI runs all of the above on every push via GitHub Actions.
 |---|---|---|
 | 1 — DRO | Complete (pending hardware integration test) | X, Z, RPM live display |
 | 2 — ELS | In progress | Spindle-synchronized Z threading |
-| 3 — Conversational | Planned | Canned cycles — requires X stepper |
+| 3 — Conversational | Software done, not yet run on a machine | Turning, facing, threads, tapers, chamfers, grooves, parting. Turning, facing and threads also without a motor on X. See `docs/conversational-turning.md` |
 
 ## License
 

@@ -1,8 +1,10 @@
 // What the machine is doing, in words, and the one or two things to do about it.
 
 import { useEffect, useState } from "preact/hooks";
-import { cable, onTablet, phase, reconnect, send, server, status } from "./link";
-import { canStart, faultText, type Phase } from "./machine";
+import { canCheck, checkNow, cycleWords, dialling, isLoadedHere } from "./CycleView";
+import { cyc, shown, startCycle } from "./cycles";
+import { cable, last, onTablet, phase, reconnect, send, server, status } from "./link";
+import { canStart, faultText, inCycle, type Phase } from "./machine";
 import { feed, hand, job, pass, passes, pitch, setup, threadName, unit } from "./store";
 import { pitchText } from "./threads";
 import { length, short } from "./units";
@@ -14,12 +16,13 @@ export const feedText = () => `${short(length(feed.value.um / 1000, unit.value),
 
 export function words(): { title: string; detail: string } {
   const s = status.value;
+  if (inCycle(phase.value) || (phase.value === "idle" && job.value === "cycle")) return cycleWords();
   switch (phase.value) {
     case "offline":
       if (!server.value) return { title: "No server", detail: "The SuperDRO program on the computer is not answering." };
       if (!cable.value) return { title: "No controller", detail: "Connect the controller's USB cable." };
       return { title: "No position", detail: "The controller has stopped reporting. The numbers are old." };
-    case "estop": return { title: "E-stop", detail: "Release the button, then reset the alarm." };
+    case "estop": return { title: "E-stop", detail: "Release the button, then reset the alarm. If it is released, check its wire." };
     case "fault": return { title: "Alarm", detail: faultText(s?.els_fault) };
     case "armed": return { title: "Armed", detail: "The slide starts at the next spindle index." };
     case "thread": return { title: "Threading", detail: threadText() };
@@ -38,12 +41,13 @@ const startFeed = () => send({ cmd: "feed", um_rev: feed.peek().um, axes: feed.p
 
 /** False for a moment after each change, so that a double tap on Stop or Hold cannot start again. */
 function useSettled(p: Phase): boolean {
-  const [seen, settle] = useState<Phase | null>(null);
+  const now = `${p}:${p === "wait" ? cyc.value?.blk : ""}`;      // each question of a cycle counts
+  const [seen, settle] = useState<string | null>(null);
   useEffect(() => {
-    const id = setTimeout(() => settle(p), 700);
+    const id = setTimeout(() => settle(now), 700);
     return () => clearTimeout(id);
-  }, [p]);
-  return seen === p;
+  }, [now]);
+  return seen === now;
 }
 
 export function Actions({ noStart }: { noStart?: boolean }) {
@@ -61,9 +65,15 @@ export function Actions({ noStart }: { noStart?: boolean }) {
     case "held": return <>{stop}{main("Resume", () => send({ cmd: "resume" }), settled)}</>;
     case "jog": return main("Stop", () => send({ cmd: "jog_stop" }));
     case "busy": return stop;
+    case "ready": return <><button class="key key-quiet" onClick={() => send({ cmd: "cycle_stop" })}>Change</button>{main("Start", startCycle, settled && isLoadedHere())}</>;
+    case "cycle": return <>{stop}{main("Feed hold", () => send({ cmd: "feed_hold" }))}</>;
+    case "wait": return <>{stop}{main("Start", startCycle, settled && (dialling(shown.value, cyc.value, last.value?.pos.x ?? 0)?.ok ?? true))}</>;
+    case "paused": return <>{stop}{main("Resume", startCycle, settled)}</>;
+    case "stopping": return main("Stopping", () => {}, false);
   }
   if (noStart) return null;
   if (job.value === "thread") return main("Engage", () => send({ cmd: "engage", dir: hand.peek() }), settled && canStart(p) && pitch.value > 0);
+  if (job.value === "cycle") return main("Check", checkNow, settled && canCheck());
   if (job.value === "feed") return main("Start feed", startFeed, settled && canStart(p));
   return null;
 }

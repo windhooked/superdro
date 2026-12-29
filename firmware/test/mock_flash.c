@@ -37,6 +37,8 @@ bool _mock_gpio_state[32] = {false};
 
 // Mock GPIO inputs and interrupt callback
 uint32_t _mock_gpio_low_mask = 0;
+uint32_t _mock_gpio_pull_ups = 0;
+uint32_t _mock_gpio_irq_events[32] = {0};
 void (*_mock_gpio_irq_cb)(unsigned int gpio, uint32_t events) = 0;
 
 // Mock core number and busy-wait hook

@@ -19,13 +19,21 @@
 #define TEST(name) static void name(void)
 #define RUN(name) do { printf("  " #name "..."); name(); printf(" OK\n"); } while(0)
 
+// The normally closed switch holds the pin low; pressed, the pull-up takes it high
+static void edge(uint32_t event) {
+    if (_mock_gpio_irq_cb && (_mock_gpio_irq_events[PIN_ESTOP] & event)) {
+        _mock_gpio_irq_cb(PIN_ESTOP, event);
+    }
+}
+
 static void press_estop(void) {
-    _mock_gpio_low_mask |= 1u << PIN_ESTOP;
-    _mock_gpio_irq_cb(PIN_ESTOP, GPIO_IRQ_EDGE_FALL);
+    _mock_gpio_low_mask &= ~(1u << PIN_ESTOP);
+    edge(GPIO_IRQ_EDGE_RISE);
 }
 
 static void release_estop(void) {
-    _mock_gpio_low_mask &= ~(1u << PIN_ESTOP);
+    _mock_gpio_low_mask |= 1u << PIN_ESTOP;
+    edge(GPIO_IRQ_EDGE_FALL);
 }
 
 static void send(const char *line) {
@@ -139,15 +147,33 @@ TEST(test_motion_refused_until_reset) {
 
 TEST(test_pressed_at_boot) {
     setup();
-    _mock_gpio_low_mask |= 1u << PIN_ESTOP;
+    _mock_gpio_low_mask &= ~(1u << PIN_ESTOP);
     els_init();
     safety_init();
     assert(tick().state == STATE_ALARM);
 }
 
+TEST(test_nothing_connected_is_an_alarm) {
+    // No switch, or its wire is off: only the pull-up is left on the pin
+    setup();
+    _mock_gpio_low_mask = 0;
+    els_init();
+    safety_init();
+    assert(_mock_gpio_pull_ups & (1u << PIN_ESTOP));
+    assert(tick().state == STATE_ALARM);
+    send("{\"cmd\":\"reset_fault\"}\n");
+    assert(tick().state == STATE_ALARM);
+}
+
+TEST(test_wire_that_comes_loose_is_noticed_without_an_edge) {
+    setup();
+    _mock_gpio_low_mask &= ~(1u << PIN_ESTOP);
+    assert(tick().state == STATE_ALARM);
+}
+
 TEST(test_other_pins_do_not_trip_estop) {
     setup();
-    _mock_gpio_irq_cb(PIN_SPINDLE_INDEX, GPIO_IRQ_EDGE_FALL);
+    _mock_gpio_irq_cb(PIN_SPINDLE_INDEX, GPIO_IRQ_EDGE_RISE);
     status_snapshot_t s = tick();
     assert(s.state == STATE_IDLE && !s.estop);
 }
@@ -163,6 +189,8 @@ int main(void) {
     RUN(test_reset_after_release);
     RUN(test_motion_refused_until_reset);
     RUN(test_pressed_at_boot);
+    RUN(test_nothing_connected_is_an_alarm);
+    RUN(test_wire_that_comes_loose_is_noticed_without_an_edge);
     RUN(test_other_pins_do_not_trip_estop);
     printf("All E-stop tests passed!\n\n");
     return 0;

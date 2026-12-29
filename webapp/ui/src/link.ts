@@ -9,8 +9,8 @@ declare global {
   interface Window { SuperDRONative?: Native; fromMachine?: (line: string) => void }
 }
 
-const native = typeof window === "undefined" ? undefined : window.SuperDRONative;
-export const onTablet = !!native;
+const bridge = () => (typeof window === "undefined" ? undefined : window.SuperDRONative);
+export const onTablet = !!bridge();
 
 export type Params = Record<string, number | boolean>;
 export interface Sample { t: number; rpm: number; x: number; z: number; behind: number }
@@ -50,7 +50,7 @@ export function tell(text: string) {
 }
 
 export function send(cmd: { cmd: string; [key: string]: unknown }): boolean {
-  const json = JSON.stringify(cmd);
+  const json = JSON.stringify(cmd), native = bridge();
   if (native) { native.send(json); return true; }
   if (socket?.readyState !== WebSocket.OPEN) return false;
   socket.send(json);
@@ -72,13 +72,37 @@ function onStatus(s: Status) {
   });
 }
 
-interface Ack { ack: string; ok: boolean; err?: string; params?: Params; key?: string; value?: number | boolean }
+export interface Ack { ack: string; i?: number; ok: boolean; err?: string; params?: Params; key?: string; value?: number | boolean }
 
 // Not in config_list, because the controller's answer would get too long
 const EXTRA = ["spindle_quadrature", "spindle_counts_per_rev", "z_backlash_mm", "x_steps_per_rev", "x_leadscrew_pitch_mm",
-  "x_belt_ratio", "x_steps_per_mm", "thread_retract_mode", "thread_retract_x_mm", "thread_compound_angle"];
+  "x_belt_ratio", "x_steps_per_mm",
+  "x_motor", "x_max_speed_mm_s", "x_accel_mm_s2", "x_backlash_mm", "position_tolerance_mm", "thread_retract_mode", "thread_retract_x_mm", "thread_compound_angle"];
+
+// Commands whose answer someone waits for
+const asked = new Map<string, (a: Ack) => void>();
+const askedKey = (name: string, i?: number) => (name === "cycle_add" ? `${name}:${i}` : name);
+
+/** Send a command and wait for the answer. Sent again when it gets lost, so only for commands that may be repeated. */
+export async function ask(cmd: { cmd: string; i?: number; [key: string]: unknown }, tries = 3, ms = 1500): Promise<Ack> {
+  const key = askedKey(cmd.cmd, cmd.i);
+  for (let n = 0; n < tries; n++) {
+    const answer = new Promise<Ack | null>((done) => {
+      asked.set(key, done);
+      setTimeout(() => done(null), ms);
+    });
+    const sent = send(cmd);
+    const a = sent ? await answer : null;
+    asked.delete(key);
+    if (a) return a;
+    if (!sent) break;
+  }
+  return { ack: cmd.cmd, ok: false, err: "no answer from the controller" };
+}
 
 function onAck(a: Ack) {
+  const waiting = asked.get(askedKey(a.ack, a.i));
+  if (waiting) return waiting(a);
   if (a.ack === "config_list" && a.ok && a.params) {
     params.value = { ...params.peek(), ...a.params };
     for (const key of EXTRA) if (!(key in a.params)) send({ cmd: "config_get", key });
@@ -116,6 +140,7 @@ export function receive(line: string) {
 }
 
 export function reconnect() {
+  const native = bridge();
   if (native) native.connect();
   else socket?.close();
 }
@@ -133,6 +158,7 @@ function open() {
 
 export function start() {
   setInterval(() => { if (status.peek() && Date.now() - heard > STALE) status.value = null; }, 250);
+  const native = bridge();
   if (native) {
     window.fromMachine = receive;
     native.ready();

@@ -3,6 +3,7 @@
 #include "encoder.h"
 #include "els.h"
 #include "els_fsm.h"   // CMD_* opcodes, els_fsm_event
+#include "cycle.h"
 #include "stepper.h"   // stepper_axis_t
 #include "travel.h"
 #include <stdio.h>
@@ -122,6 +123,11 @@ static const char *els_state_str(els_state_t st) {
         case ELS_STATE_INDEXING:           return "indexing";
         case ELS_STATE_FAULT:              return "fault";
         case ELS_STATE_FEED_HOLD:          return "feed_hold";
+        case ELS_STATE_CYCLE_READY:        return "cycle_ready";
+        case ELS_STATE_CYCLE_RUN:          return "cycle_run";
+        case ELS_STATE_CYCLE_WAIT:         return "cycle_wait";
+        case ELS_STATE_CYCLE_HOLD:         return "cycle_hold";
+        case ELS_STATE_CYCLE_STOP:         return "cycle_stop";
         default:                           return "unknown";
     }
 }
@@ -140,6 +146,175 @@ static const char *els_fault_str(els_fault_code_t f) {
         case ELS_FAULT_SCALE_MISMATCH:  return "scale_mismatch";
         default:                        return "unknown";
     }
+}
+
+// ---- Turning cycles ----
+
+// A list of whole numbers, "key":[1,2,3]. True if there are exactly n.
+static bool json_get_ints(const char *json, const char *key, int32_t *out, int n) {
+    char search[32];
+    snprintf(search, sizeof(search), "\"%s\":[", key);
+    const char *p = strstr(json, search);
+    if (!p) return false;
+    p += strlen(search);
+    for (int i = 0; i < n; i++) {
+        char *end;
+        out[i] = (int32_t)strtol(p, &end, 10);
+        if (end == p) return false;
+        while (*end == ' ') end++;
+        if (*end != (i == n - 1 ? ']' : ',')) return false;
+        p = end + 1;
+    }
+    return true;
+}
+
+static const struct { const char *name; cycle_wait_t wait; } wait_names[] = {
+    { "pass", CYCLE_WAIT_PASS }, { "measure", CYCLE_WAIT_MEASURE }, { "part", CYCLE_WAIT_PART },
+    { "dial", CYCLE_WAIT_DIAL }, { "clear", CYCLE_WAIT_CLEAR },
+};
+
+static const char *hold_str(cycle_hold_t h) {
+    switch (h) {
+        case CYCLE_HOLD_OPERATOR: return "operator";
+        case CYCLE_HOLD_SCREEN:   return "screen";
+        case CYCLE_HOLD_SPINDLE:  return "spindle";
+        case CYCLE_HOLD_POSITION: return "position";
+        case CYCLE_HOLD_X_MOVED:  return "x_moved";
+        default:                  return "none";
+    }
+}
+
+// Blocks, with whole numbers in um: ["r","x",x] ["r","z",z] ["c",x,z,feed per turn]
+// ["t",z,start,pull-out] ["d",turns] ["w","pass",1] ["x",x,tolerance] ["k",x]
+static bool parse_block(const char *json, cycle_block_t *b) {
+    const char *p = strstr(json, "\"b\":[\"");
+    if (!p) return false;
+    p += 6;
+    char kind = *p++;
+    if (*p++ != '"') return false;
+
+    char word[12] = "";
+    if (kind == 'r' || kind == 'w') {
+        size_t n = 0;
+        if (*p++ != ',' || *p++ != '"') return false;
+        while (*p && *p != '"' && n < sizeof(word) - 1) word[n++] = *p++;
+        word[n] = '\0';
+        if (*p++ != '"') return false;
+    }
+    int32_t v[3] = {0, 0, 0};
+    int n = 0;
+    while (*p == ',' && n < 3) {
+        char *end;
+        v[n++] = (int32_t)strtol(p + 1, &end, 10);
+        if (end == p + 1) return false;
+        p = end;
+    }
+    if (*p != ']') return false;
+
+    memset(b, 0, sizeof(*b));
+    switch (kind) {
+    case 'r':
+        b->type = word[0] == 'x' ? BLOCK_RAPID_X : BLOCK_RAPID_Z;
+        b->x = b->z = v[0];
+        return n == 1 && (word[0] == 'x' || word[0] == 'z') && word[1] == '\0';
+    case 'c':
+        b->type = BLOCK_CUT;
+        b->x = v[0]; b->z = v[1]; b->a = v[2];
+        return n == 3;
+    case 't':
+        b->type = BLOCK_THREAD;
+        b->z = v[0]; b->start = (uint8_t)v[1]; b->a = v[2];
+        return n == 3 && v[1] >= 0 && v[1] < 256 && v[2] >= 0;
+    case 'd':
+        b->type = BLOCK_DWELL;
+        b->a = v[0];
+        return n == 1;
+    case 'w':
+        b->type = BLOCK_WAIT;
+        b->optional = n == 1 && v[0] != 0;
+        for (int i = 0; i < 3; i++) if (strcmp(word, wait_names[i].name) == 0) b->a = wait_names[i].wait;
+        return n <= 1 && b->a != 0;
+    case 'x':
+        b->type = BLOCK_DIAL;
+        b->x = v[0]; b->a = v[1];
+        return n == 2;
+    case 'k':
+        b->type = BLOCK_CLEAR;
+        b->x = v[0];
+        return n == 1;
+    default:
+        return false;
+    }
+}
+
+// The start of a line's answer: {"ack":"cycle_check","ok":false,"err":"...","i":12}
+static void send_block_ack(const char *cmd, const char *err, int32_t block) {
+    char buf[TX_BUF_SIZE];
+    if (!err) snprintf(buf, sizeof(buf), "{\"ack\":\"%s\",\"ok\":true,\"i\":%ld}", cmd, (long)block);
+    else      snprintf(buf, sizeof(buf), "{\"ack\":\"%s\",\"ok\":false,\"err\":\"%s\",\"i\":%ld}", cmd, err, (long)block);
+    json_send(buf);
+}
+
+// False if the command is none of these
+static bool handle_cycle(const char *cmd, const char *json) {
+    const char *err = NULL;
+
+    // cycle_begin: {"cmd":"cycle_begin","id":7,"n":42,"box":[xmin,xmax,zmin,zmax],
+    //               "stock":[x,z],"pitch":15000,"dir":"rh","starts":1}  pitch in 0.1 um
+    if (strcmp(cmd, "cycle_begin") == 0) {
+        cycle_head_t h = { .starts = 1 };
+        int32_t starts = 1;
+        char hand[4] = "rh";
+        json_get_int(json, "starts", &starts);
+        json_get_int(json, "pitch", &h.pitch);
+        json_get_string(json, "dir", hand, sizeof(hand));
+        h.left_hand = strcmp(hand, "lh") == 0;
+        h.starts    = starts > 0 && starts < 100 ? (uint8_t)starts : 0;
+        if (!json_get_int(json, "id", &h.id) || !json_get_int(json, "n", &h.n) ||
+            !json_get_ints(json, "box", h.box, 4) || !json_get_ints(json, "stock", h.stock, 2)) {
+            err = "needs id, n, box and stock";
+        } else {
+            err = cycle_begin(&h);
+        }
+
+    // cycle_add: {"cmd":"cycle_add","i":0,"b":["r","x",12000]}
+    } else if (strcmp(cmd, "cycle_add") == 0) {
+        cycle_block_t b;
+        int32_t i = -1;
+        json_get_int(json, "i", &i);
+        send_block_ack(cmd, parse_block(json, &b) ? cycle_add(i, &b) : "bad block", i);
+        return true;
+
+    // cycle_check: {"cmd":"cycle_check","rpm":[300,400]}
+    } else if (strcmp(cmd, "cycle_check") == 0) {
+        int32_t speed[2], block = -1;
+        err = json_get_ints(json, "rpm", speed, 2) ? cycle_check((float)speed[0], (float)speed[1], &block)
+                                                    : "needs rpm";
+        send_block_ack(cmd, err, block);
+        return true;
+
+    // cycle_start: also continues after a wait and resumes after a hold
+    } else if (strcmp(cmd, "cycle_start") == 0) {
+        int32_t id = 0;
+        cycle_status_t s;
+        cycle_status(&s);
+        err = json_get_int(json, "id", &id) && id != s.id ? "another cycle is loaded" : cycle_start();
+    } else if (strcmp(cmd, "cycle_repeat") == 0) {
+        err = cycle_repeat();
+    } else if (strcmp(cmd, "cycle_stop") == 0) {
+        cycle_stop();
+    } else if (strcmp(cmd, "cycle_pause") == 0) {          // {"cmd":"cycle_pause","on":1}
+        int32_t on = 1;
+        json_get_int(json, "on", &on);
+        cycle_set_pause(on != 0);
+    } else if (strcmp(cmd, "alive") == 0) {                // every 500 ms while one runs
+        cycle_alive();
+        return true;                                       // no answer
+    } else {
+        return false;
+    }
+    protocol_send_ack(cmd, err == NULL, err);
+    return true;
 }
 
 // Answer a command that should have armed a thread
@@ -191,6 +366,23 @@ void protocol_send_status(const status_snapshot_t *s) {
         mm_or_null(z_mach, sizeof(z_mach), s->z_homed, s->z_mach_mm),
         s->index_latched ? "true" : "false",
         s->estop ? "true" : "false");
+
+    // While a cycle is loaded: how far it is, and what it waits or holds for
+    const cycle_status_t *c = &s->cycle;
+    if (cycle_state(s->els_state)) {
+        const char *wait = "none";
+        for (size_t i = 0; i < sizeof(wait_names) / sizeof(wait_names[0]); i++)
+            if (wait_names[i].wait == c->wait) wait = wait_names[i].name;
+        size_t len = strlen(buf) - 1;       // before the closing brace
+        snprintf(buf + len, sizeof(buf) - len,
+            ",\"cyc\":{\"id\":%ld,\"blk\":%ld,\"n\":%ld,\"wait\":\"%s\",\"why\":\"%s\",\"pause\":%s,"
+            "\"off\":[%ld,%ld]}}",
+            (long)c->id, (long)c->block, (long)c->n, wait, hold_str(c->hold),
+            c->pause ? "true" : "false", (long)c->off_x, (long)c->off_z);
+    } else if (c->done_id) {
+        size_t len = strlen(buf) - 1;
+        snprintf(buf + len, sizeof(buf) - len, ",\"cyc_done\":%ld}", (long)c->done_id);
+    }
     json_send(buf);
 }
 
@@ -200,6 +392,17 @@ static void handle_command(const char *json) {
     char cmd[32];
     if (!json_get_string(json, "cmd", cmd, sizeof(cmd))) {
         return;
+    }
+
+    if (handle_cycle(cmd, json)) return;
+
+    // A loaded cycle counts on these
+    static const char *const fixed[] = { "zero", "preset", "config_set", "set_home" };
+    for (size_t i = 0; i < sizeof(fixed) / sizeof(fixed[0]); i++) {
+        if (strcmp(cmd, fixed[i]) == 0 && cycle_state(els_get_state())) {
+            protocol_send_ack(cmd, false, "stop the cycle first");
+            return;
+        }
     }
 
     // ---- DRO commands (Phase 1) ----
@@ -487,7 +690,7 @@ static void handle_command(const char *json) {
         if (els_reset_fault()) {
             protocol_send_ack("reset_fault", true, NULL);
         } else {
-            protocol_send_ack("reset_fault", false, "E-stop still pressed");
+            protocol_send_ack("reset_fault", false, "E-stop still pressed, or its wire is loose");
         }
 
     } else {
