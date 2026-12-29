@@ -1,10 +1,13 @@
-// Turning cycles on the screen: the form, the saved operations and the running view.
+// Turning cycles on the screen: setting one up, the saved operations and the running view.
 
 import { signal } from "@preact/signals";
 import { changed, check, checking, choose, chooseMaterial, cyc, describe, finished, kind, loaded, machine, material, NAMES, op, open, passNow, refusal, save, saved, savedName, set, shown, touch, useSuggestion } from "./cycles";
 import { MATERIALS, type Material } from "./cutting";
+import { Cutaway, type Label } from "./Cutaway";
+import { setPosition, workSheet, homing, zero } from "./dialogs";
 import { dims } from "./dims";
-import { Drawing, KindIcon } from "./Drawing";
+import { KindIcon } from "./KindIcon";
+import { words } from "./Actions";
 import { last, phase, send } from "./link";
 import { inCycle, type CycleStatus } from "./machine";
 import { askNumber } from "./Pad";
@@ -12,9 +15,9 @@ import { byHand, taperAngle, type Kind, type Operation, type Plan } from "./plan
 import { Choice, Sheet } from "./Sheet";
 import { reading, unit, work } from "./store";
 import { pitchText, samePitch, SIZES, type Grade, type Series } from "./threads";
-import { IN, length, lengthText, short, toDisplay, toMachine } from "./units";
+import { IN, length, lengthText, positionText, short, toDisplay, toMachine } from "./units";
 
-export const cycleSheet = signal<null | "form" | "saved" | "size">(null);
+export const cycleSheet = signal<null | "saved" | "size" | "material">(null);
 
 type Any = Record<string, number & string & boolean>;
 
@@ -101,11 +104,12 @@ export function cycleWords(): { title: string; detail: string } {
     detail: !cutting ? (b?.[0] === "d" ? "Turning at the bottom" : "Moving") : along ? `To ${xText((b as number[])[1] / 1000)}, ${xToGo(s.pos.x - (b as number[])[1] / 1000)}` : `To ${zText(end)}, ${toGo(s.pos.z - end)}` };
 }
 
-// ---- The form ----
+// ---- Setting up ----
 
 type Type = "dia" | "len" | "z" | "feed" | "deg" | "count" | "rpm" | "yes";
-interface Field { key: string; label: string; type: Type; max?: number; hint?: string; motor?: boolean; zero?: boolean }
-const D0: Field = { key: "d0", label: "Diameter now", type: "dia" };
+interface Field { key: string; label: string; type: Type; max?: number; hint?: string; motor?: boolean; zero?: boolean;
+  tag?: string } // its name on the picture, if the label is too long
+const D0: Field = { key: "d0", label: "Diameter now", type: "dia", tag: "Now" };
 const DOC: Field = { key: "doc", label: "Depth of cut", type: "len", hint: "Per side, at most" };
 const ALLOW: Field = { key: "allow", label: "Left for finishing", type: "len", hint: "Per side", zero: true };
 const FINISH: Field = { key: "finish", label: "Finishing feed", type: "feed" };
@@ -116,16 +120,16 @@ export const FIELDS: Record<Kind, Field[]> = {
   turn: [D0, { key: "d1", label: "Turn to", type: "dia" }, { key: "len", label: "Length", type: "len" }, DOC, ALLOW, FINISH,
     { key: "springs", label: "Spring passes", type: "count", max: 5, zero: true }, { key: "chamfer", label: "Break the edge", type: "len", motor: true, zero: true, hint: "0: leave it sharp" }, MEASURE],
   face: [D0, { key: "amount", label: "Take off", type: "len" }, { key: "inner", label: "In to", type: "dia", zero: true, hint: "0: past the centre" }, DOC, ALLOW, FINISH],
-  thread: [{ ...D0, label: "Outside" }, { key: "len", label: "Length", type: "len" }, { key: "depth", label: "Depth", type: "len", hint: "Per side" },
+  thread: [{ ...D0, label: "Outside", tag: "Outside" }, { key: "len", label: "Length", type: "len" }, { key: "depth", label: "Depth", type: "len", hint: "Per side" },
     { key: "cuts", label: "Cuts", type: "count", max: 50 }, { key: "springs", label: "Spring passes", type: "count", max: 5, zero: true },
     { key: "starts", label: "Starts", type: "count", max: 8 }],
-  taper: [D0, { key: "small", label: "Small end, at the front", type: "dia" }, { key: "large", label: "Large end", type: "dia" },
+  taper: [D0, { key: "small", label: "Small end, at the front", type: "dia", tag: "Small end" }, { key: "large", label: "Large end", type: "dia" },
     { key: "len", label: "Length", type: "len" }, DOC, ALLOW, FINISH, MEASURE],
-  chamfer: [D0, { key: "size", label: "Size along Z", type: "len" }, { key: "angle", label: "Angle from the axis", type: "deg" },
-    { key: "at", label: "Edge is at Z", type: "z" }, DOC, FINISH],
-  groove: [D0, { key: "d1", label: "Bottom", type: "dia", zero: true }, { key: "at", label: "Right side is at Z", type: "z" }, { key: "width", label: "Groove width", type: "len" },
+  chamfer: [D0, { key: "size", label: "Size along Z", type: "len", tag: "Size" }, { key: "angle", label: "Angle from the axis", type: "deg", tag: "Angle" },
+    { key: "at", label: "Edge is at Z", type: "z", tag: "Edge at" }, DOC, FINISH],
+  groove: [D0, { key: "d1", label: "Bottom", type: "dia", zero: true }, { key: "at", label: "Right side is at Z", type: "z", tag: "Right side" }, { key: "width", label: "Groove width", type: "len", tag: "Width" },
     ...TOOL, { key: "dwell", label: "Turns at the bottom", type: "count", max: 20, zero: true }],
-  part: [D0, { key: "at", label: "Face of the part at Z", type: "z" }, { key: "d1", label: "In to", type: "dia", zero: true, hint: "0, or the bore" }, ...TOOL,
+  part: [D0, { key: "at", label: "Face of the part at Z", type: "z", tag: "Face at" }, { key: "d1", label: "In to", type: "dia", zero: true, hint: "0, or the bore" }, ...TOOL,
     { key: "slowBelow", label: "Slow feed below", type: "dia", zero: true }, { key: "slowFeed", label: "Slow feed", type: "feed" }],
 };
 const ENDS: Field[] = [{ key: "rpm", label: "Spindle", type: "rpm" }, { key: "feed", label: "Feed", type: "feed" }, { key: "clear", label: "Clearance", type: "len" }];
@@ -150,31 +154,43 @@ export function dimText(o: Operation, key: string): string {
   return `${f.type === "dia" ? across() : ""}${numberText(f.type, value)}${f.type === "deg" ? "°" : ""}`;
 }
 
-/** The field touched last: its dimension stands out. */
-const hot = signal<string | null>(null);
-const point = (key: string) => ({ onPointerEnter: () => { hot.value = key; }, onFocus: () => { hot.value = key; } });
-const picture = (plan: Plan, key: string | null) => <Drawing plan={plan} len={work.value.len} hot={key} label={(k) => dimText(plan.op, k)} />;
-/** For the number pad, when the number is somewhere in the drawing. */
-const pictureOf = (key: string) => {
-  const plan = shown.peek();
-  return plan && dims(plan.op).some((d) => d.key === key) ? picture(plan, key) : undefined;
+const label = (plan: Plan) => (key: string): Label => {
+  const f = fieldsOf(plan.op.kind).find((q) => q.key === key), full = f?.label ?? "Angle per side";
+  return { name: f?.tag ?? full, value: dimText(plan.op, key), full };
 };
+/** For the number pad, when the number is somewhere on the part. */
+function pictureOf(key: string) {
+  const plan = shown.peek();
+  return plan && dims(plan.op).some((d) => d.key === key) ? <Cutaway plan={plan} len={work.peek().len} hot={key} label={label(plan)} /> : undefined;
+}
+
+/** Ask for a number of the operation, from the list or from the picture. */
+function change(key: string) {
+  const o = op.peek(), f = fieldsOf(o.kind).find((q) => q.key === key), u = unit.peek(), v = reading.peek();
+  if (o.kind === "taper" && key === "angle") return askNumber({
+    title: "Angle per side", unit: "°", now: short(taperAngle(o.small, o.large, o.len)), min: 0, max: 80, picture: pictureOf(key),
+    hint: "Changes the large end", done: (n) => set("large", o.small + 2 * o.len * Math.tan((n * Math.PI) / 180)),
+  });
+  if (!f || f.type === "yes") return;
+  const t = f.type;
+  askNumber({
+    title: f.label, unit: suffixOf(t) || undefined, now: numberText(t, Number((o as unknown as Any)[key])), signed: t === "z", whole: t === "count" || t === "rpm",
+    hint: f.hint ?? (t === "dia" ? (v.diameter ? "Diameter" : "Radius") : undefined),
+    min: t === "z" ? undefined : t === "count" && !f.zero ? 1 : 0, max: f.max, picture: pictureOf(key),
+    done: (n) => set(key, t === "dia" ? toMachine("x", n, v) * 2 : plainNumber(t) ? n : u === "in" ? n * IN : n),
+  });
+}
 
 function FieldKey({ f, o, bad }: { f: Field; o: Operation; bad?: boolean }) {
-  const u = unit.value, v = reading.value, value = (o as unknown as Any)[f.key] as unknown, t = f.type;
+  const value = (o as unknown as Any)[f.key] as unknown, t = f.type;
   if (t === "yes") return (
-    <button class="key chip" role="switch" aria-checked={value === true} aria-pressed={value === true} {...point(f.key)} onClick={() => set(f.key, value !== true)}>
+    <button class="key chip" role="switch" aria-checked={value === true} aria-pressed={value === true} onClick={() => set(f.key, value !== true)}>
       <span>{f.label}</span><strong>{value ? "Yes" : "No"}</strong></button>
   );
-  const back = (n: number) => (t === "dia" ? toMachine("x", n, v) * 2 : plainNumber(t) ? n : u === "in" ? n * IN : n);
-  const suffix = suffixOf(t), text = numberText(t, Number(value));
+  const suffix = suffixOf(t);
   return (
-    <button class="key chip" data-bad={bad} {...point(f.key)} onClick={() => askNumber({
-      title: f.label, unit: suffix || undefined, now: text, signed: t === "z", whole: t === "count" || t === "rpm",
-      hint: f.hint ?? (t === "dia" ? (v.diameter ? "Diameter" : "Radius") : undefined),
-      min: t === "z" ? undefined : t === "count" && !f.zero ? 1 : 0, max: f.max, picture: pictureOf(f.key), done: (n) => set(f.key, back(n)),
-    })}>
-      <span>{f.label}</span><strong>{t === "dia" ? across() : ""}{text}{suffix === "°" ? "°" : suffix ? ` ${suffix}` : ""}</strong></button>
+    <button class="key chip" data-bad={bad} onClick={() => change(f.key)}>
+      <span>{f.label}</span><strong>{t === "dia" ? across() : ""}{numberText(t, Number(value))}{suffix === "°" ? "°" : suffix ? ` ${suffix}` : ""}</strong></button>
   );
 }
 
@@ -185,29 +201,62 @@ export function KindPicker() {
     <div class="kinds" role="radiogroup" aria-label="Operation">
       {(Object.keys(NAMES) as Kind[]).map((n) => (
         <button key={n} class="key" role="radio" aria-checked={n === kind.value} aria-label={NAMES[n]} data-needs={!motor && !byHand(n)}
-          onClick={() => { hot.value = null; if (n !== kind.peek() || finished.peek()) choose(n); }}><KindIcon kind={n} /><span>{NAMES[n]}</span></button>
+          onClick={() => { if (n !== kind.peek() || finished.peek()) choose(n); }}><KindIcon kind={n} /><span>{NAMES[n]}</span></button>
       ))}
     </div>
   );
 }
 
-function Form() {
-  const o = op.value, k = kind.value, plan = shown.value!, m = machine.value, a = o as unknown as Any;
-  const bad = new Set(plan.problems.map((q) => q.field));
+/** Setting up fills the page; a cycle that runs, or an alarm, brings the lathe back. */
+export const settingUp = () => !finished.value && ["idle", "offline", "jog", "busy"].includes(phase.value);
+
+/** Where the tool is, small, and what is wrong with the operation. */
+function Strip() {
+  const { title, detail } = words(), s = last.value, v = reading.value, live = phase.value !== "offline";
   return (
-    <Sheet title="Operation" wide close={() => { cycleSheet.value = null; }}>
+    <div class="strip" data-live={live}>
+      {(["x", "z"] as const).map((a) => {
+        const text = s ? positionText(toDisplay(a, s.pos[a], v), v.unit) : "\u2013", name = a.toUpperCase();
+        return (
+          <div>
+            <button class="strip-value" disabled={!live} onClick={() => setPosition(a, text)} aria-label={`${name} ${text} ${v.unit}. Set`}><span>{name}{a === "x" ? (v.diameter ? " Ø" : " R") : ""}</span>{text}</button>
+            <button class="key" disabled={!live} aria-label={`Zero ${name}`} onClick={() => zero(a)}>Zero</button>
+            {live && typeof s?.[`${a}_mach`] !== "number" && <button class="key key-quiet" data-warn aria-label={`Limits of ${name} off. Set the machine zero`} onClick={() => { homing.value = a; }}>Limits off</button>}
+          </div>
+        );
+      })}
+      <div role="status"><strong>{title}</strong><p>{detail}</p></div>
+      <p class="rpm"><strong>{live ? Math.round(s?.rpm ?? 0) : "\u2013"}</strong> rpm</p>
+    </div>
+  );
+}
+
+const FIRST = ["rpm", "feed", "doc"]; // what is changed most, at the top
+
+/** No properties: then it is only drawn again when the operation changes, not with every position. */
+export function CyclePage() {
+  const o = op.value, k = kind.value, plan = shown.value, m = machine.value, a = o as unknown as Any;
+  if (!plan) return null;
+  const bad = new Set(plan.problems.map((q) => q.field));
+  const onPart = new Set(dims(o).filter((d) => !d.quiet).map((d) => d.key));
+  const fields = fieldsOf(k).filter((f) => !onPart.has(f.key) && (!f.motor || m.xMotor));
+  const place = (f: Field) => (FIRST.includes(f.key) ? FIRST.indexOf(f.key) : FIRST.length);
+  fields.sort((x, y) => place(x) - place(y));
+  const name = (key?: string) => { const f = fieldsOf(k).find((q) => q.key === key); return f ? `${f.label}: ` : ""; };
+  return (
+    <div class="cycle-page">
+      <Strip />
       <KindPicker />
-      <div class="cycle-sheet">
+      <div class="cycle-main">
+        <Cutaway plan={plan} len={work.value.len} hot={null} label={label(plan)} pick={change} bad={bad} />
         <section>
+          {plan.problems.map((q) => <p role="alert">{name(q.field)}{q.text}</p>)}
           <div class="fields">
-            {k === "thread" && <button class="key chip" onClick={() => { cycleSheet.value = "size"; }}><span>Thread</span>
-              <strong>{o.kind === "thread" && o.label ? `${o.label} × ` : ""}{short(a.pitch)} mm</strong></button>}
-            {fieldsOf(k).filter((f) => !f.motor || m.xMotor).map((f) => <FieldKey key={f.key} f={f} o={o} bad={bad.has(f.key)} />)}
-            {o.kind === "taper" && <button class="key chip" {...point("angle")} onClick={() => askNumber({ title: "Angle per side", unit: "°", picture: pictureOf("angle"), now: short(taperAngle(o.small, o.large, o.len)), min: 0, max: 80,
-              hint: "Changes the large end", done: (n) => set("large", o.small + 2 * o.len * Math.tan((n * Math.PI) / 180)) })}>
-              <span>Angle per side, included</span><strong>{short(taperAngle(o.small, o.large, o.len))}°, {short(2 * taperAngle(o.small, o.large, o.len))}°</strong></button>}
+            {o.kind === "thread" && <button class="key chip" onClick={() => { cycleSheet.value = "size"; }}><span>Thread</span>
+              <strong>{o.label ? `${o.label} × ` : ""}{short(a.pitch)} mm</strong></button>}
+            {fields.map((f) => <FieldKey key={f.key} f={f} o={o} bad={bad.has(f.key)} />)}
             <button class="key chip" onClick={() => askNumber({ title: "Highest speed of the chuck", unit: "rpm", whole: true, now: String(m.maxRpm), min: 1, done: (n) => set("maxRpm", n) })}>
-              <span>Highest speed of the chuck</span><strong>{m.maxRpm} rpm</strong></button>
+              <span>Highest speed</span><strong>{m.maxRpm} rpm</strong></button>
           </div>
           <div class="row">
             {o.kind === "thread" && <Choice label="Hand" value={o.hand} options={[["rh", "Right-hand"], ["lh", "Left-hand"]]} pick={(v) => set("hand", v)} />}
@@ -215,25 +264,29 @@ function Form() {
             {(o.kind === "groove" || o.kind === "part") && <Choice label="Z was set with the tool's" value={o.corner} options={[["left", "Left corner"], ["right", "Right corner"]]} pick={(v) => set("corner", v)} />}
             {o.kind === "part" && <Choice label="Tailstock centre" value={o.centre ? 1 : 0} options={[[0, "No centre"], [1, "Centre in use"]]} pick={(v) => set("centre", v === 1)} />}
           </div>
-        </section>
-        <section>
-          {picture(plan, hot.value)}
-          {plan.problems.map((q) => <p role="alert">{fieldsOf(k).find((f) => f.key === q.field)?.label ? `${fieldsOf(k).find((f) => f.key === q.field)!.label}: ` : ""}{q.text}</p>)}
-          {!plan.problems.length && <p>{plan.passes.length} {plan.passes.length === 1 ? "pass" : "passes"}, spindle at {speedRange(plan)}.</p>}
+          {!plan.problems.length && <p>{plan.passes.length} {plan.passes.length === 1 ? "pass" : "passes"}, spindle at {speedRange(plan)}.{o.kind === "taper" ? ` Included angle ${short(2 * taperAngle(o.small, o.large, o.len), 2)}°.` : ""}</p>}
           {plan.notes.map((t) => <p>{t}</p>)}
           {o.kind === "thread" && !m.xMotor && <p class="quiet">Feed the depth with the cross slide. The controller cannot see the compound slide.</p>}
-          <div class="materials" role="radiogroup" aria-label="Material">
-            {(Object.keys(MATERIALS) as Material[]).map((n) => (
-              <button class="key" role="radio" aria-checked={n === material.value} onClick={() => chooseMaterial(n)}>{MATERIALS[n].name}</button>
-            ))}
-          </div>
           <div class="row">
             <p class="quiet">{changed.value ? "You changed the suggested speed, feed or depth. Your values are kept for this tool and material." : "Speed, feed and depth are cautious suggestions for this material and tool."}</p>
             {changed.value && <button class="key key-quiet" onClick={useSuggestion}>Use suggestion</button>}
-            <button class="key key-quiet" onClick={() => save(false)}>Save</button>
           </div>
         </section>
       </div>
+    </div>
+  );
+}
+
+function MaterialSheet() {
+  const close = () => { cycleSheet.value = null; };
+  return (
+    <Sheet title="Material" close={close}>
+      <div class="materials" role="radiogroup" aria-label="Material">
+        {(Object.keys(MATERIALS) as Material[]).map((n) => (
+          <button class="key" role="radio" aria-checked={n === material.value} onClick={() => { chooseMaterial(n); close(); }}>{MATERIALS[n].name}</button>
+        ))}
+      </div>
+      <p class="quiet">Speed, feed and depth of cut follow the material and the tool.</p>
     </Sheet>
   );
 }
@@ -242,7 +295,7 @@ const sizes = signal<{ series: Series; grade: Grade }>({ series: "metric", grade
 
 function SizeSheet() {
   const { series, grade } = sizes.value, o = op.value;
-  const back = () => { cycleSheet.value = "form"; };
+  const back = () => { cycleSheet.value = null; };
   const pick = (pitch: number, label: string | null) => {
     set("pitch", pitch); set("label", label); set("depth", null); set("cuts", null);
     const d = label && series === "metric" ? Number(label.slice(1)) : label ? inches(label) * IN : 0;
@@ -283,7 +336,7 @@ function SavedSheet() {
       <ul class="saved">
         {list.map((s) => (
           <li key={s.id}>
-            <button class="key chip" onClick={() => { open(s); cycleSheet.value = "form"; }}>
+            <button class="key chip" onClick={() => { open(s); cycleSheet.value = null; }}>
               <strong>{savedName(s)}</strong><span>{MATERIALS[s.material]?.name}{s.tool ? `, T${s.tool}` : ""}, {new Date(s.date).toLocaleDateString()}{s.done ? "" : ", not made yet"}</span></button>
             <button class="key key-quiet" aria-pressed={s.pinned} onClick={() => change(s.id, { pinned: !s.pinned })}>{s.pinned ? "Unpin" : "Pin"}</button>
             <button class="key key-quiet" onClick={() => { saved.value = saved.value.filter((q) => q.id !== s.id); }}>Delete</button>
@@ -296,7 +349,7 @@ function SavedSheet() {
 
 /** Never over a loaded cycle: it can be started with the machine's button, and Stop has to be in reach. */
 export const CycleSheets = () => inCycle(phase.value) ? null :
-  cycleSheet.value === "form" ? <Form /> : cycleSheet.value === "size" ? <SizeSheet /> : cycleSheet.value === "saved" ? <SavedSheet /> : null;
+  cycleSheet.value === "material" ? <MaterialSheet /> : cycleSheet.value === "size" ? <SizeSheet /> : cycleSheet.value === "saved" ? <SavedSheet /> : null;
 
 // ---- The bottom of the run view ----
 
@@ -309,12 +362,15 @@ function newZero(o: Operation & { kind: "face" }) {
 export function CycleSetup() {
   const p = phase.value, plan = shown.value, c = cyc.value;
   if (!inCycle(p)) {
-    const o = plan?.op ?? op.value;
+    const o = plan?.op ?? op.value, w = work.value, u = unit.value;
     return (
       <>
-        <button class="key chip" onClick={() => { if (finished.value) touch(); cycleSheet.value = "form"; }}><span>Change the numbers</span><strong>{describe(o)}</strong></button>
-        <button class="key chip" onClick={() => { if (finished.value) touch(); cycleSheet.value = "form"; }}><span>{MATERIALS[material.value].name}</span><strong>{o.rpm} rpm{o.kind === "thread" ? "" : `, ${short(length(o.feed, unit.value), 4)} ${unit.value}/rev`}</strong></button>
+        {finished.value
+          ? <button class="key chip" onClick={touch}><span>Change the numbers</span><strong>{describe(o)}</strong></button>
+          : <button class="key chip" onClick={() => { cycleSheet.value = "material"; }}><span>Material</span><strong>{MATERIALS[material.value].name}</strong></button>}
+        {!finished.value && <button class="key chip" onClick={() => { workSheet.value = true; }}><span>Workpiece</span><strong>Ø {short(length(w.d, u))} × {short(length(w.len, u))} {u}</strong></button>}
         <button class="key key-quiet" onClick={() => { cycleSheet.value = "saved"; }}>Saved</button>
+        {!finished.value && <button class="key key-quiet" onClick={() => save(false)}>Save</button>}
         {finished.value && o.kind === "face" && <button class="key key-quiet" onClick={() => newZero(o)}>Make this face Z0</button>}
       </>
     );

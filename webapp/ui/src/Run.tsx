@@ -2,7 +2,7 @@
 
 import { useState } from "preact/hooks";
 import { Actions, feedText, words } from "./Actions";
-import { CycleSetup, CycleSheets, KindPicker } from "./CycleView";
+import { CycleSetup, CycleSheets, CyclePage, settingUp } from "./CycleView";
 import { Dialogs, homing, setPosition, threadSheet, workSheet, zero } from "./dialogs";
 import { JogKeys } from "./Jog";
 import { Lathe } from "./Lathe";
@@ -111,14 +111,16 @@ export function Run() {
   const free = canStart(p);
   const showJog = jogging && (free || p === "jog");
   const now = inCycle(p) ? "cycle" : job.value;
+  const page = now === "cycle" && settingUp();
   return (
-    <div class="run" data-phase={p}>
+    <div class="run" data-phase={p} data-page={page}>
       <nav>
         <Choice<Job> label="Job" value={now} options={JOBS} disabled={!free && p !== "offline"} pick={(j) => { job.value = j; }} />
         {simulated.value && <span class="sim">Simulated machine</span>}
         <button class="key key-quiet" onClick={() => { unit.value = unit.value === "mm" ? "in" : "mm"; }} aria-label={`Units: ${unit.value}. Change`}>{unit.value}</button>
         <button class="key key-quiet" onClick={() => { view.value = "panel"; }}>Panel</button>
       </nav>
+      {page ? <CyclePage /> : <>
       <div class="axes"><Axis axis="x" /><Axis axis="z" /></div>
       <div class="stage">
         <header>
@@ -126,9 +128,9 @@ export function Run() {
           <button class="work" disabled={inCycle(p)} onClick={() => { workSheet.value = true; }}>Workpiece Ø {short(length(work.value.d, unit.value))} × {short(length(work.value.len, unit.value))} {unit.value}</button>
           <p class="rpm"><strong>{p === "offline" ? "\u2013" : Math.round(last.value?.rpm ?? 0)}</strong> rpm</p>
         </header>
-        {now === "cycle" && !inCycle(p) && <KindPicker />}
         <Lathe />
       </div>
+      </>}
       <footer>
         {showJog ? <JogKeys close={() => jog(false)} /> : (
           <div class="setup">

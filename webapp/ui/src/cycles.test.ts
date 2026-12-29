@@ -156,6 +156,16 @@ describe("what the operator reads", () => {
     unit.value = "in"; diameter.value = true;
     expect(view.dimText(c.op.value, "len")).toBe("1.5748");
   });
+  test("setting up fills the page until the cycle is checked, and again after a stop", async () => {
+    expect(view.settingUp()).toBe(true);
+    await c.check();
+    status({ els_state: "cycle_ready", cyc: cyc(0) });
+    expect(view.settingUp()).toBe(false);
+    status({});
+    expect(view.settingUp()).toBe(true);
+    status({ estop: true, els_state: "fault" } as Partial<Status>);
+    expect(view.settingUp()).toBe(false);
+  });
   test("inch sizes", () => {
     expect(view.inches("3/4-10")).toBe(0.75);
     expect(view.inches("1-8")).toBe(1);
