@@ -20,7 +20,7 @@ export function kept<T>(key: string, initial: T): Signal<T> {
   return s;
 }
 
-export type Job = "turn" | "thread" | "feed";
+export type Job = "turn" | "thread" | "feed" | "cycle";
 
 export const view = kept<"run" | "panel">("superdro_view", "run");
 export const job = kept<Job>("superdro_job", "turn");
@@ -75,6 +75,7 @@ let before: Phase = "offline";
 let threading = false;
 const NAMES: Partial<Record<Phase, string>> = {
   armed: "Thread armed", thread: "Threading", feed: "Power feed", held: "Feed hold", fault: "Alarm", estop: "E-stop", idle: "Stopped",
+  ready: "Cycle checked", paused: "Cycle on hold",
 };
 
 export function follow() {
@@ -100,7 +101,11 @@ export function chooseThread(p: number, more: Partial<ThreadSetup>) {
 // ---- Saved positions and tools ----
 
 export interface Saved { label: string; x: number; z: number }
-export interface Tool { number: number; label: string; xOffset: number; zOffset: number }
+export interface Tool {
+  number: number; label: string; xOffset: number; zOffset: number;
+  type?: "hss" | "carbide"; nose?: number; // radius, mm
+  width?: number; corner?: "left" | "right"; // of a grooving tool; the corner that Z was set with
+}
 
 export const positions = kept<Saved[]>("superdro_positions", []);
 export const tools = kept<Tool[]>("superdro_tools", []);

@@ -57,7 +57,8 @@ button:disabled { cursor: default; }
 
 [data-phase] { --field: #17322f; }
 [data-phase="thread"], [data-phase="feed"] { --field: #145443; }
-[data-phase="armed"], [data-phase="held"] { --field: #6b4a0f; }
+[data-phase="cycle"], [data-phase="stopping"] { --field: #145443; }
+[data-phase="armed"], [data-phase="held"], [data-phase="wait"], [data-phase="paused"] { --field: #6b4a0f; }
 [data-phase="jog"] { --field: #1b4664; }
 [data-phase="fault"], [data-phase="estop"] { --field: #8a2216; }
 [data-phase="offline"] { --field: #2c3031; }
@@ -130,6 +131,31 @@ button:disabled { cursor: default; }
 .heading[data-moving="true"] line { animation: go 0.5s linear infinite; }
 @keyframes go { to { stroke-dashoffset: -11; } }
 
+.path line { stroke: var(--milk); stroke-width: 1; opacity: 0.4; }
+.path line[data-kind="rapid"] { stroke-dasharray: 3 5; }
+.path line:not([data-kind="rapid"]) { stroke: var(--brass); stroke-width: 1.5; opacity: 0.75; }
+.path line[data-now="true"] { stroke-width: 3; opacity: 1; }
+.path line[data-kind="rapid"][data-now="true"] { stroke-width: 1.5; }
+.run[data-phase="wait"] .stage header [role="status"] p { font-size: 25px; font-variant-numeric: tabular-nums; }
+.fact[data-warn="true"] { color: #ffd58a; }
+.preview { width: 100%; border-radius: 12px; background: rgb(0 0 0 / 0.2); }
+.preview .was { fill: #50716c; }
+.preview .becomes { fill: #a9b7b4; }
+.kinds, .materials { display: flex; flex-wrap: wrap; gap: 8px; }
+.kinds .key, .materials .key { flex: 1 0 auto; padding: 0 14px; }
+.materials .key { min-height: 48px; font-size: 17px; }
+:is(.kinds, .materials) [aria-checked="true"] { background: var(--milk); color: var(--ink); }
+.kinds [data-needs="true"]:not([aria-checked="true"]) { opacity: 0.55; }
+.cycle-sheet { display: grid; grid-template-columns: minmax(0, 11fr) minmax(0, 9fr); gap: 24px; }
+.cycle-sheet section { display: grid; gap: 12px; align-content: start; }
+.cycle-sheet .row p { flex: 1 1 200px; }
+.fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(178px, 1fr)); gap: 8px; }
+.fields .chip { white-space: normal; padding-inline: 12px; }
+.fields .chip[data-bad="true"] { box-shadow: inset 0 0 0 2px #ff9a86; }
+.saved { display: grid; gap: 8px; }
+.saved li { display: flex; gap: 8px; }
+.saved .chip { flex: 1; min-width: 0; white-space: normal; }
+
 .run > footer { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 20px; min-height: 104px; padding: 12px 20px max(16px, env(safe-area-inset-bottom)); background: rgb(0 0 0 / 0.2); }
 .run .setup, .jogs { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; min-width: 0; }
 .setup > .key-quiet { min-height: 64px; }
@@ -186,6 +212,9 @@ button:disabled { cursor: default; }
 .panel .table thead { color: inherit; opacity: 0.8; font-size: 15px; }
 .panel .table :is(th, td) { padding-inline: 8px; }
 .panel .table input { min-width: 90px; width: 100%; font-size: 17px; }
+.panel .table tr:has(+ .edge) { border-bottom: 0; }
+.panel .edge label { display: inline-flex; align-items: center; gap: 8px; margin: 3px 18px 3px 0; white-space: nowrap; }
+.panel .edge :is(input, select) { width: 92px; min-width: 0; }
 .ends { text-align: right; white-space: nowrap; }
 .ends .btn + .btn { margin-left: 6px; }
 .readout { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
@@ -233,7 +262,7 @@ button:disabled { cursor: default; }
   .axis-keys .key { min-width: 84px; min-height: 48px; padding: 0 12px; font-size: 17px; }
   .run > footer { min-height: 84px; padding-block: 8px; }
 }
-@media (max-width: 1000px) { .panel main, .thread-sheet { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 1000px) { .panel main, .thread-sheet, .cycle-sheet { grid-template-columns: minmax(0, 1fr); } }
 @media (max-height: 640px) {
   .stage > header { min-height: 60px; }
   .pad .key { min-height: 52px; }
@@ -249,8 +278,11 @@ button:disabled { cursor: default; }
 }
 @media (max-width: 599px) {
   .run > nav { padding: 8px 12px 0; gap: 6px; }
-  .run > nav .choice button { padding: 0 13px; }
-  .run > nav .key { padding: 0 12px; }
+  .run > nav .choice { padding: 3px; }
+  .run > nav .choice button { padding: 0 8px; font-size: 17px; }
+  .run > nav .key { padding: 0 9px; font-size: 17px; }
+  .run .setup { flex-wrap: nowrap; overflow-x: auto; }
+  .run .setup > * { flex: none; }
   .sim { order: 9; width: 100%; font-size: 14px; line-height: 1; margin: 0; }
   .stage > header { min-height: 0; flex-wrap: wrap; gap: 4px 12px; padding-bottom: 6px; }
   .work { order: 9; min-height: 40px; font-size: 15px; }
