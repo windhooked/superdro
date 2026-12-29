@@ -67,9 +67,10 @@ func newSimMachine() *simMachine {
 			"z_travel_min_mm": -500, "z_travel_max_mm": 0, "z_max_step_rate": 200000,
 			"x_scale_resolution_mm": 0.005, "x_steps_per_rev": 1000, "x_leadscrew_pitch_mm": 3,
 			"x_belt_ratio": 1, "x_travel_min_mm": -200, "x_travel_max_mm": 0,
+			"x_max_speed_mm_s": 20, "x_accel_mm_s2": 100, "x_backlash_mm": 0, "position_tolerance_mm": 0.03,
 			"thread_retract_mode": 0, "thread_retract_x_mm": 1, "thread_compound_angle": 29.5,
 		},
-		booleans: map[string]bool{"x_is_diameter": true},
+		booleans: map[string]bool{"x_is_diameter": true, "x_motor": false},
 		listOrder: []string{ // what the controller puts in config_list; the rest needs config_get
 			"spindle_ppr", "spindle_max_rpm", "z_scale_resolution_mm", "z_leadscrew_pitch_mm",
 			"z_steps_per_rev", "z_belt_ratio", "z_steps_per_mm", "x_scale_resolution_mm",
@@ -112,11 +113,15 @@ func (s *simMachine) axis(name interface{}) *simAxis {
 }
 
 func (s *simMachine) limits(a *simAxis) (min, max float64) {
-	name := "z"
-	if a == &s.x {
-		name = "x"
-	}
+	name := s.name(a)
 	return s.config[name+"_travel_min_mm"], s.config[name+"_travel_max_mm"]
+}
+
+func (s *simMachine) name(a *simAxis) string {
+	if a == &s.x {
+		return "x"
+	}
+	return "z"
 }
 
 // room is the distance left before the travel limit, infinite until the axis is homed.
@@ -138,7 +143,7 @@ func (s *simMachine) fail(fault string) {
 
 // approach changes a slide's speed within the acceleration limit and moves it.
 func (s *simMachine) approach(a *simAxis, want, dt float64) {
-	change := s.config["z_accel_mm_s2"] * dt
+	change := s.config[s.name(a)+"_accel_mm_s2"] * dt
 	a.vel += math.Max(-change, math.Min(change, want-a.vel))
 	a.pos += a.vel * dt
 }
@@ -193,9 +198,9 @@ func (s *simMachine) step(dt float64) {
 func (s *simMachine) stepJog(dt float64) {
 	want := 0.0
 	if s.t < s.jogUntil {
-		accel := s.config["z_accel_mm_s2"]
+		accel := s.config[s.name(s.jog)+"_accel_mm_s2"]
 		room := math.Max(0, s.room(s.jog, s.jogDir)-atLimitMm/2)
-		want = s.jogDir * math.Min(s.config["z_max_speed_mm_s"], math.Sqrt(2*accel*room)*0.9)
+		want = s.jogDir * math.Min(s.config[s.name(s.jog)+"_max_speed_mm_s"], math.Sqrt(2*accel*room)*0.9)
 	}
 	s.approach(s.jog, want, dt)
 	if s.jog.vel == 0 || (want == 0 && math.Abs(s.jog.vel) < 1e-6) {

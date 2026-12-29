@@ -170,7 +170,6 @@ static bool __not_in_flash_func(advance_or_fault)(stepper_axis_t ax_id) {
 }
 
 // Speed and acceleration limits, in steps/s and steps/s^2.
-// There are no X settings for these, so X uses the Z speed and acceleration.
 static bool motion_limits(stepper_axis_t axis, float *rate, float *accel) {
     const machine_config_t *cfg = config_get_all();
     if (axis == AXIS_C) {
@@ -179,8 +178,8 @@ static bool motion_limits(stepper_axis_t axis, float *rate, float *accel) {
     } else {
         float per_mm = (axis == AXIS_Z) ? cfg->z_steps_per_mm : cfg->x_steps_per_mm;
         float cap    = (float)((axis == AXIS_Z) ? cfg->z_max_step_rate : cfg->x_max_step_rate);
-        *rate  = cfg->z_max_speed_mm_s * per_mm;
-        *accel = cfg->z_accel_mm_s2 * per_mm;
+        *rate  = (axis == AXIS_Z ? cfg->z_max_speed_mm_s : cfg->x_max_speed_mm_s) * per_mm;
+        *accel = (axis == AXIS_Z ? cfg->z_accel_mm_s2 : cfg->x_accel_mm_s2) * per_mm;
         if (*rate > cap) *rate = cap;
     }
     return *rate > 0.0f && *accel > 0.0f;

@@ -76,7 +76,8 @@ interface Ack { ack: string; ok: boolean; err?: string; params?: Params; key?: s
 
 // Not in config_list, because the controller's answer would get too long
 const EXTRA = ["spindle_quadrature", "spindle_counts_per_rev", "z_backlash_mm", "x_steps_per_rev", "x_leadscrew_pitch_mm",
-  "x_belt_ratio", "x_steps_per_mm", "thread_retract_mode", "thread_retract_x_mm", "thread_compound_angle"];
+  "x_belt_ratio", "x_steps_per_mm",
+  "x_motor", "x_max_speed_mm_s", "x_accel_mm_s2", "x_backlash_mm", "position_tolerance_mm", "thread_retract_mode", "thread_retract_x_mm", "thread_compound_angle"];
 
 function onAck(a: Ack) {
   if (a.ack === "config_list" && a.ok && a.params) {

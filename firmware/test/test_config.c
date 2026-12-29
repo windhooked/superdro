@@ -149,6 +149,46 @@ TEST(test_belt_ratio_affects_steps_per_mm) {
 
 // --- Main ---
 
+// Settings saved by the firmware before X had its own: the same start of the structure,
+// with the checksum right behind it
+TEST(test_version_1_settings_are_kept) {
+    reset_flash();
+    config_load();
+    config_set("z_leadscrew_pitch_mm", "4");
+    config_set("z_max_speed_mm_s", "33");
+    config_set("z_accel_mm_s2", "77");
+    config_set("x_motor", "true");
+    uint8_t block[FLASH_SECTOR_SIZE];
+    memset(block, 0xFF, sizeof(block));
+    uint32_t head[2] = {0x5344524F, 1}, sum = 0;
+    size_t size = offsetof(machine_config_t, x_max_speed_mm_s);
+    memcpy(block, head, 8);
+    memcpy(block + 8, config_get_all(), size);
+    for (size_t i = 0; i < size; i++) sum += block[8 + i];
+    memcpy(block + 8 + size, &sum, 4);
+    memcpy(_mock_flash + PICO_FLASH_SIZE_BYTES - FLASH_SECTOR_SIZE, block, sizeof(block));
+
+    assert(config_load());
+    const machine_config_t *cfg = config_get_all();
+    ASSERT_FLOAT_EQ(cfg->z_leadscrew_pitch_mm, 4.0f, 0.001f);
+    ASSERT_FLOAT_EQ(cfg->x_max_speed_mm_s, 33.0f, 0.001f);   // as X moved until now
+    ASSERT_FLOAT_EQ(cfg->x_accel_mm_s2, 77.0f, 0.001f);
+    ASSERT_FLOAT_EQ(cfg->position_tolerance_mm, 0.03f, 0.0001f);
+    assert(!cfg->x_motor);
+
+    // and saved again in the new form
+    config_set("x_motor", "true");
+    config_save();
+    config_set("x_motor", "false");
+    assert(config_load() && config_get_all()->x_motor);
+    ASSERT_FLOAT_EQ(config_get_all()->z_leadscrew_pitch_mm, 4.0f, 0.001f);
+
+    // one wrong byte: back to the defaults
+    _mock_flash[PICO_FLASH_SIZE_BYTES - FLASH_SECTOR_SIZE + 20] ^= 1;
+    assert(!config_load());
+    ASSERT_FLOAT_EQ(config_get_all()->z_leadscrew_pitch_mm, 6.0f, 0.001f);
+}
+
 int main(void) {
     printf("Config tests:\n");
     RUN(test_defaults_loaded);
@@ -162,6 +202,7 @@ int main(void) {
     RUN(test_kv_set_bool);
     RUN(test_kv_set_unknown_key);
     RUN(test_save_and_reload);
+    RUN(test_version_1_settings_are_kept);
     RUN(test_config_list_callback);
     RUN(test_belt_ratio_affects_steps_per_mm);
     printf("All config tests passed!\n\n");

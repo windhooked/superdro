@@ -268,7 +268,7 @@ TEST(test_jog_x_and_c) {
     setup();
     els_jog_start(AXIS_X, 1, 2000);
     run_ms(1000);
-    assert(fabsf(speed_mm_s(AXIS_X, 100) - 50.0f) < 0.5f);
+    assert(fabsf(speed_mm_s(AXIS_X, 100) - 20.0f) < 0.5f);   // its own speed
     els_jog_stop(AXIS_X);
     run_until_idle();
     assert(sim[AXIS_Z].pos == 0);
@@ -468,6 +468,7 @@ static void assert_slows_down(stepper_axis_t a, double mm_s) {
 TEST(test_feed_and_thread_slow_down) {
     for (int mode = 0; mode < 4; mode++) for (int hold = 0; hold < 2; hold++) {
         setup();
+        config_set("x_max_speed_mm_s", "50");
         stepper_axis_t a = mode == 1 ? AXIS_X : AXIS_Z;
         double mm_s = 20.0;
         rpm = 800;

@@ -10,7 +10,7 @@
 // Flash storage: last sector of flash
 #define CONFIG_FLASH_OFFSET (PICO_FLASH_SIZE_BYTES - FLASH_SECTOR_SIZE)
 #define CONFIG_MAGIC        0x5344524F  // "SDRO"
-#define CONFIG_VERSION      1
+#define CONFIG_VERSION      2
 
 typedef struct {
     uint32_t magic;
@@ -18,6 +18,10 @@ typedef struct {
     machine_config_t config;
     uint32_t checksum;
 } config_flash_t;
+
+// Version 1 ended where the fields of version 2 begin
+#define V1_CONFIG_SIZE   offsetof(machine_config_t, x_max_speed_mm_s)
+_Static_assert(V1_CONFIG_SIZE % _Alignof(machine_config_t) == 0, "version 1 had no padding at its end");
 
 static machine_config_t g_config;
 
@@ -84,13 +88,19 @@ static void config_set_defaults(void) {
 
         // Thread table empty by default
         .thread_table_count     = 0,
+
+        .x_max_speed_mm_s       = 20.0f,
+        .x_accel_mm_s2          = 100.0f,
+        .x_backlash_mm          = 0.0f,
+        .position_tolerance_mm  = 0.03f,
+        .x_motor                = false,
     };
 }
 
-static uint32_t config_checksum(const machine_config_t *cfg) {
+static uint32_t config_checksum(const machine_config_t *cfg, size_t size) {
     const uint8_t *p = (const uint8_t *)cfg;
     uint32_t sum = 0;
-    for (size_t i = 0; i < sizeof(*cfg); i++) {
+    for (size_t i = 0; i < size; i++) {
         sum += p[i];
     }
     return sum;
@@ -121,20 +131,27 @@ bool config_load(void) {
     const config_flash_t *stored =
         (const config_flash_t *)(XIP_BASE + CONFIG_FLASH_OFFSET);
 
-    if (stored->magic == CONFIG_MAGIC &&
-        stored->version == CONFIG_VERSION &&
-        stored->checksum == config_checksum(&stored->config)) {
-        // Zero-fill then copy: handles blobs smaller than current struct
-        // (forward-compat with older flash images missing new ELS fields)
-        config_set_defaults();
-        size_t copy_size = sizeof(stored->config);
-        if (copy_size > sizeof(g_config)) copy_size = sizeof(g_config);
-        memcpy(&g_config, &stored->config, copy_size);
-        config_recalculate();
-        return true;
+    size_t size = 0;
+    if (stored->magic == CONFIG_MAGIC) {
+        if (stored->version == CONFIG_VERSION) size = sizeof(machine_config_t);
+        if (stored->version == 1)              size = V1_CONFIG_SIZE;
     }
 
     config_set_defaults();
+    if (size > 0) {
+        uint32_t checksum;            // follows the settings, wherever they ended
+        memcpy(&checksum, (const uint8_t *)&stored->config + size, sizeof(checksum));
+        if (checksum == config_checksum(&stored->config, size)) {
+            memcpy(&g_config, &stored->config, size);
+            if (stored->version == 1) {
+                // X used to move with the speed and acceleration of Z
+                g_config.x_max_speed_mm_s = g_config.z_max_speed_mm_s;
+                g_config.x_accel_mm_s2    = g_config.z_accel_mm_s2;
+            }
+            config_recalculate();
+            return true;
+        }
+    }
     config_recalculate();
     return false;
 }
@@ -149,7 +166,7 @@ bool config_save(void) {
     sector.block.magic   = CONFIG_MAGIC;
     sector.block.version = CONFIG_VERSION;
     memcpy(&sector.block.config, &g_config, sizeof(g_config));
-    sector.block.checksum = config_checksum(&sector.block.config);
+    sector.block.checksum = config_checksum(&sector.block.config, sizeof(machine_config_t));
 
     uint32_t ints = save_and_disable_interrupts();
     flash_range_erase(CONFIG_FLASH_OFFSET, FLASH_SECTOR_SIZE);
@@ -202,6 +219,11 @@ static const config_kv_entry_t kv_table[] = {
     KV_ENTRY(x_leadscrew_pitch_mm,   KV_FLOAT),
     KV_ENTRY(x_belt_ratio,           KV_FLOAT),
     KV_ENTRY(x_steps_per_mm,         KV_FLOAT),
+    KV_ENTRY(x_motor,                KV_BOOL),
+    KV_ENTRY(x_max_speed_mm_s,       KV_FLOAT),
+    KV_ENTRY(x_accel_mm_s2,          KV_FLOAT),
+    KV_ENTRY(x_backlash_mm,          KV_FLOAT),
+    KV_ENTRY(position_tolerance_mm,  KV_FLOAT),
 
     KV_ENTRY(thread_retract_mode,    KV_U8),
     KV_ENTRY(thread_retract_x_mm,    KV_FLOAT),
