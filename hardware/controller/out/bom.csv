@@ -1,0 +1,70 @@
+Item,References,Per board,Footprint,LCSC,USD per board at 2,USD per board at 5,USD per board at 20,Source,Guess
+24 V DC,J1,1,"PhoenixContact_MSTBA_2,5_2-G-5,08_1x02_P5.08mm_Horizontal",,0.2500,0.2500,0.2500,,yes
+"1 A slow, 5x20",F1,1,Fuseholder_Cylinder-5x20mm_Schurter_0031_8201_Horizontal_Open,,0.5500,0.5500,0.5500,,yes
+SS36,D1 D3 D4,3,D_SMA,,0.1500,0.1500,0.1500,,yes
+SMAJ26A,D2,1,D_SMA,,0.0600,0.0600,0.0600,,yes
+LM2596S-5.0,U1,1,TO-263-5_TabPin3,,1.5089,1.5089,1.5089,"LCSC C10002, the highest of several copies",
+220u 50V low ESR,C1,1,CP_Elec_10x10.5,,0.7250,0.2900,0.2900,"LCSC C365681, Rubycon 50TLV220M10X10.5",
+100n 50V,C2,1,C_0603_1608Metric,,0.0100,0.0100,0.0100,,yes
+68u 3A,L1,1,L_12x12mm_H8mm,,0.5000,0.5000,0.5000,,yes
+220u 16V low ESR,C3,1,CP_Elec_8x10.5,,0.1500,0.1500,0.1500,,yes
+10u 25V,C4 C5 C6 C9 C101 C201 C301,7,C_1206_3216Metric,,0.3500,0.3500,0.3500,,yes
+10k,R1 R40 R41 R42 R43 R44 R60 R61 R62 R81 R91,11,R_0603_1608Metric,,0.0330,0.0330,0.0330,,yes
+24 V green,D5,1,LED_0603_1608Metric,,0.0200,0.0200,0.0200,,yes
+1k5,R2 R12,2,R_0603_1608Metric,,0.0060,0.0060,0.0060,,yes
+5 V green,D6,1,LED_0603_1608Metric,,0.0200,0.0200,0.0200,,yes
+1k,R3 R10 R11 R13 R15 R17 R19 R22,8,R_0603_1608Metric,,0.0240,0.0240,0.0240,,yes
+3.3 V green,D7,1,LED_0603_1608Metric,,0.0200,0.0200,0.0200,,yes
+330,R4 R5,2,R_0603_1608Metric,,0.0060,0.0060,0.0060,,yes
+100n,C7 C10 C11 C12 C13 C14 C15 C20 C21 C102 C103 C202 C203 C302 C303,15,C_0603_1608Metric,,0.1500,0.1500,0.1500,,yes
+M3,H1 H2 H3 H4,4,MountingHole_3.2mm_M3_Pad_Via,,0.0000,0.0000,0.0000,copper on the board,
+1M,R6,1,R_0603_1608Metric,,0.0030,0.0030,0.0030,,yes
+10n 100V,C8,1,C_0603_1608Metric,,0.0100,0.0100,0.0100,,yes
+24V,TP1,1,TestPoint_Pad_D1.5mm,,0.0000,0.0000,0.0000,copper on the board,
+5V,TP2,1,TestPoint_Pad_D1.5mm,,0.0000,0.0000,0.0000,copper on the board,
+3V3,TP3,1,TestPoint_Pad_D1.5mm,,0.0000,0.0000,0.0000,copper on the board,
+VREF,TP4,1,TestPoint_Pad_D1.5mm,,0.0000,0.0000,0.0000,copper on the board,
+5V_OUT,TP5,1,TestPoint_Pad_D1.5mm,,0.0000,0.0000,0.0000,copper on the board,
+GND,TP6,1,TestPoint_Pad_D1.5mm,,0.0000,0.0000,0.0000,copper on the board,
+SPINDLE ENCODER,J101,1,"PhoenixContact_MC_1,5_9-G-3.5_1x09_P3.50mm_Horizontal",,0.3500,0.3500,0.3500,,yes
+0.5 A hold,F2 F101 F201 F301,4,Fuse_1206_3216Metric,,0.3200,0.3200,0.3200,,yes
+SP0502BAHT,D101 D102 D103 D201 D202 D203 D301 D302 D303,9,SOT-23,,1.4661,1.4661,1.4661,LCSC C207261,
+AM26LV32,U101 U201 U301,3,SOIC-16_3.9x9.9mm_P1.27mm,,2.2059,1.8867,1.6641,"LCSC C524786, other copies of the page up to 1.76",
+RS-422 = ON,SW101 SW201 SW301,3,SW_DIP_SPSTx03_Slide_6.7x9.18mm_W8.61mm_P2.54mm_LowProfile,,1.1700,0.9090,0.8010,,yes
+2k2,R14 R16 R18 R101 R102 R103 R104 R105 R106 R201 R202 R203 R204 R205 R206 R301 R302 R303 R304 R305 R306,21,R_0603_1608Metric,,0.0630,0.0630,0.0630,,yes
+120,R107 R108 R109 R207 R208 R209 R307 R308 R309,9,R_0603_1608Metric,,0.0270,0.0270,0.0270,,yes
+X SCALE,J201,1,"PhoenixContact_MC_1,5_9-G-3.5_1x09_P3.50mm_Horizontal",,0.3500,0.3500,0.3500,,yes
+Z SCALE,J301,1,"PhoenixContact_MC_1,5_9-G-3.5_1x09_P3.50mm_Horizontal",,0.3500,0.3500,0.3500,,yes
+Pico W on 2x 20-pin sockets,U2,1,RaspberryPi_Pico_Common_THT,,6.0000,6.0000,6.0000,"raspberrypi.com, Pico W",
+RESET,SW1,1,SW_SPST_PTS645Sx43SMTR92,,0.1000,0.1000,0.1000,,yes
+SERVICE,J2,1,PinHeader_1x04_P2.54mm_Vertical,,0.0500,0.0500,0.0500,,yes
+E-STOP,J3,1,"PhoenixContact_MC_1,5_4-G-3.5_1x04_P3.50mm_Horizontal",,0.1700,0.1700,0.1700,,yes
+SMAJ5.0A,D8,1,D_SMA,,0.0600,0.0600,0.0600,,yes
+OUTPUTS LIVE yellow,D9,1,LED_0603_1608Metric,,0.0200,0.0200,0.0200,,yes
+1u 16V,C16,1,C_0603_1608Metric,,0.0100,0.0100,0.0100,,yes
+BUTTONS,J4,1,"PhoenixContact_MC_1,5_4-G-3.5_1x04_P3.50mm_Horizontal",,0.1700,0.1700,0.1700,,yes
+OVERRIDE 10k,J5,1,"PhoenixContact_MC_1,5_3-G-3.5_1x03_P3.50mm_Horizontal",,0.1300,0.1300,0.1300,,yes
+100,R20,1,R_0603_1608Metric,,0.0030,0.0030,0.0030,,yes
+100k,R21,1,R_0603_1608Metric,,0.0030,0.0030,0.0030,,yes
+ESDA6V1-5SC6,D10 D11 D12,3,SOT-23-6,,0.9378,0.9378,0.7689,"LCSC C6650, the highest of several copies",
+SN74LV541ATDW,U3 U4,2,SOIC-20W_7.5x12.8mm_P1.27mm,,2.2600,2.2600,2.2600,,yes
+47,R50 R51 R52 R53 R54 R70 R71 R72,8,R_0603_1608Metric,,0.0240,0.0240,0.0240,,yes
+Z DRIVE,J6,1,"PhoenixContact_MC_1,5_8-G-3.5_1x08_P3.50mm_Horizontal",,0.3200,0.3200,0.3200,,yes
+X DRIVE,J7,1,"PhoenixContact_MC_1,5_8-G-3.5_1x08_P3.50mm_Horizontal",,0.3200,0.3200,0.3200,,yes
+SPINDLE INVERTER,J8,1,"PhoenixContact_MC_1,5_4-G-3.5_1x04_P3.50mm_Horizontal",,0.1700,0.1700,0.1700,,yes
+TLP291,U5 U6,2,SOIC-4_4.55x2.6mm_P1.27mm,,0.7492,0.7492,0.7492,,yes
+4k7 0.25W,R80 R90,2,R_1206_3216Metric,,0.0060,0.0060,0.0060,,yes
+1N4148W,D13 D14,2,D_SOD-123,,0.0200,0.0200,0.0200,,yes
+10n,C22 C23,2,C_0603_1608Metric,,0.0200,0.0200,0.0200,,yes
+"PCB 160 x 100 mm, 2 layers (5 at least)",,1,,,7.0000,2.8000,2.0000,,yes
+"Sockets for the Pico, 20 pins",,2,,,0.8000,0.8000,0.8000,,yes
+"Fuse 1 A slow, 5 x 20 mm",,1,,,0.2000,0.2000,0.2000,,yes
+"Cable plug, 9 terminals",,3,,,1.5747,1.5747,1.5747,LCSC C5241853,
+"Cable plug, 8 terminals",,2,,,1.2352,1.2352,1.2352,LCSC C22380452,
+"Cable plug, 4 terminals",,3,,,0.5169,0.5169,0.5169,LCSC C22380546,
+"Cable plug, 3 terminals",,1,,,0.1500,0.1500,0.1500,,yes
+"Cable plug, 2 terminals, 5.08 mm",,1,,,0.2000,0.2000,0.2000,,yes
+Assembly set-up and stencil (Economic),,,,,4.8550,1.9420,0.4855,jlcpcb.com/help/article/pcb-assembly-price,
+"Loading 16 kinds of part not kept on the machine, 3.07 each",,,,,24.5600,9.8240,2.4560,,yes
+391 SMD joints,,391,,,0.6256,0.6256,0.6256,jlcpcb.com/help/article/pcb-assembly-price,
+"contingency, 20 % on parts",,,,,4.4782,4.2751,4.1752,,yes

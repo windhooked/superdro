@@ -1,0 +1,8 @@
+# Made along the way by eda and KiCad; the PDF holds the same pages
+out/_svg/
+out/superdro-controller-*.png
+!out/SuperDRO-Controller-3d.png
+!out/SuperDRO-Controller-top.png
+out/*-board.pdf
+out/*.rpt
+out/*.kicad_prl

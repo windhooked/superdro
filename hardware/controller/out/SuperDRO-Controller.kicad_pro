@@ -1,0 +1,134 @@
+{
+  "meta": {
+    "version": 3
+  },
+  "board": {
+    "design_settings": {
+      "rules": {
+        "min_through_hole_diameter": 0.3,
+        "min_resolved_spokes": 1
+      }
+    }
+  },
+  "net_settings": {
+    "classes": [
+      {
+        "bus_width": 12,
+        "diff_pair_gap": 0.25,
+        "diff_pair_via_gap": 0.25,
+        "diff_pair_width": 0.2,
+        "line_style": 0,
+        "microvia_diameter": 0.3,
+        "microvia_drill": 0.1,
+        "wire_width": 6,
+        "pcb_color": "rgba(0, 0, 0, 0.000)",
+        "schematic_color": "rgba(0, 0, 0, 0.000)",
+        "name": "Default",
+        "clearance": 0.2,
+        "track_width": 0.25,
+        "via_diameter": 0.6,
+        "via_drill": 0.3,
+        "priority": 2147483647
+      },
+      {
+        "bus_width": 12,
+        "diff_pair_gap": 0.25,
+        "diff_pair_via_gap": 0.25,
+        "diff_pair_width": 0.2,
+        "line_style": 0,
+        "microvia_diameter": 0.3,
+        "microvia_drill": 0.1,
+        "wire_width": 6,
+        "pcb_color": "rgba(0, 0, 0, 0.000)",
+        "schematic_color": "rgba(0, 0, 0, 0.000)",
+        "name": "Supply",
+        "clearance": 0.25,
+        "track_width": 0.8,
+        "via_diameter": 0.8,
+        "via_drill": 0.4,
+        "priority": 0
+      },
+      {
+        "bus_width": 12,
+        "diff_pair_gap": 0.25,
+        "diff_pair_via_gap": 0.25,
+        "diff_pair_width": 0.2,
+        "line_style": 0,
+        "microvia_diameter": 0.3,
+        "microvia_drill": 0.1,
+        "wire_width": 6,
+        "pcb_color": "rgba(0, 0, 0, 0.000)",
+        "schematic_color": "rgba(0, 0, 0, 0.000)",
+        "name": "Rail",
+        "clearance": 0.2,
+        "track_width": 0.5,
+        "via_diameter": 0.8,
+        "via_drill": 0.4,
+        "priority": 1
+      }
+    ],
+    "meta": {
+      "version": 4
+    },
+    "net_colors": null,
+    "netclass_assignments": null,
+    "netclass_patterns": [
+      {
+        "netclass": "Supply",
+        "pattern": "+24V"
+      },
+      {
+        "netclass": "Rail",
+        "pattern": "+3V3"
+      },
+      {
+        "netclass": "Supply",
+        "pattern": "+5V"
+      },
+      {
+        "netclass": "Supply",
+        "pattern": "+5V_OUT"
+      },
+      {
+        "netclass": "Supply",
+        "pattern": "/E-stop, buttons and knob/5V_TO_ESTOP"
+      },
+      {
+        "netclass": "Supply",
+        "pattern": "/Power supply/24V_FUSED"
+      },
+      {
+        "netclass": "Supply",
+        "pattern": "/Power supply/24V_IN"
+      },
+      {
+        "netclass": "Supply",
+        "pattern": "/Power supply/SW"
+      },
+      {
+        "netclass": "Rail",
+        "pattern": "CHASSIS"
+      },
+      {
+        "netclass": "Rail",
+        "pattern": "GND"
+      },
+      {
+        "netclass": "Supply",
+        "pattern": "SP_5V"
+      },
+      {
+        "netclass": "Supply",
+        "pattern": "VSYS"
+      },
+      {
+        "netclass": "Supply",
+        "pattern": "XS_5V"
+      },
+      {
+        "netclass": "Supply",
+        "pattern": "ZS_5V"
+      }
+    ]
+  }
+}

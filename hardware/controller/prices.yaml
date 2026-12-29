@@ -1,0 +1,59 @@
+# What the controller board costs to build. Prices read on the date below; "guess" marks what was not looked up.
+# LCSC pages show different prices for one part depending on when they were saved, so check before ordering.
+currency: USD
+date: 2026-12-29
+quantities: [2, 5, 20]
+contingency: 20
+
+parts:
+  # chips
+  AM26LV32: {price: {1: 0.7353, 10: 0.6289, 30: 0.5547}, source: "LCSC C524786, other copies of the page up to 1.76"}
+  LM2596S-5.0: {price: {1: 1.5089, 100: 0.88}, source: "LCSC C10002, the highest of several copies"}
+  SN74LV541ATDW: {price: 1.13, guess: true}            # DigiKey, same chip in TSSOP (SN74LV541ATPWR)
+  TLP291: {price: {1: 0.3746, 100: 0.2358}, guess: true} # LCSC C603061, another version of it
+  U2: {price: 6.00, source: "raspberrypi.com, Pico W"}
+  # protection
+  SP0502BAHT: {price: {5: 0.1629, 6000: 0.0794}, source: "LCSC C207261"}
+  ESDA6V1-5SC6: {price: {5: 0.3126, 50: 0.2563}, source: "LCSC C6650, the highest of several copies"}
+  "SMAJ*": {price: 0.06, guess: true}
+  SS36: {price: 0.05, guess: true}
+  1N4148W: {price: 0.01, guess: true}
+  "0.5 A hold": {price: 0.08, guess: true}
+  F1: {price: 0.55, guess: true}                       # Littelfuse 0PTF0078P, 0.46 EUR at Buerklin
+  # converter
+  C1: {price: {5: 0.29, 500: 0.177}, source: "LCSC C365681, Rubycon 50TLV220M10X10.5"}
+  C3: {price: 0.15, guess: true}
+  L1: {price: 0.50, guess: true}
+  # terminals on the board, makes that fit the Phoenix pattern
+  "J[123]01": {price: 0.35, guess: true}
+  "J[67]": {price: 0.32, guess: true}
+  "J[348]": {price: 0.17, guess: true}
+  J5: {price: 0.13, guess: true}
+  J1: {price: 0.25, guess: true}
+  J2: {price: 0.05, guess: true}
+  # small parts
+  "SW?01": {price: {1: 0.39, 10: 0.303, 30: 0.267, 100: 0.222}, guess: true}   # LCSC C7503425, pads not compared yet
+  SW1: {price: 0.10, guess: true}
+  "10u 25V": {price: 0.05, guess: true}
+  "C*": {price: 0.01, guess: true}
+  "R*": {price: 0.003, guess: true}
+  "D*": {price: 0.02, guess: true}
+  "H*": {price: 0, source: "copper on the board"}
+  "TP*": {price: 0, source: "copper on the board"}
+
+per_board:
+  - {name: "PCB 160 x 100 mm, 2 layers (5 at least)", price: {5: 2.80, 20: 2.00}, guess: true}
+  - {name: "Sockets for the Pico, 20 pins", each: 2, price: 0.40, guess: true}
+  - {name: "Fuse 1 A slow, 5 x 20 mm", price: 0.20, guess: true}
+  - {name: "Cable plug, 9 terminals", each: 3, price: 0.5249, source: "LCSC C5241853"}
+  - {name: "Cable plug, 8 terminals", each: 2, price: 0.6176, source: "LCSC C22380452"}
+  - {name: "Cable plug, 4 terminals", each: 3, price: 0.1723, source: "LCSC C22380546"}
+  - {name: "Cable plug, 3 terminals", price: 0.15, guess: true}
+  - {name: "Cable plug, 2 terminals, 5.08 mm", price: 0.20, guess: true}
+
+per_order:
+  - {name: "Assembly set-up and stencil (Economic)", price: 9.71, source: "jlcpcb.com/help/article/pcb-assembly-price"}
+  - {name: "Loading 16 kinds of part not kept on the machine, 3.07 each", price: 49.12, guess: true}   # the fee is JLCPCB's, the 16 is counted by hand
+
+assembly:                 # SMD only: terminals, sockets and fuse holder are soldered by hand
+  {per_smd_joint: 0.0016, source: "jlcpcb.com/help/article/pcb-assembly-price"}
