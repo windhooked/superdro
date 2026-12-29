@@ -292,7 +292,7 @@ pio_set_step_freq(step_freq);
 
 ### Phase 3 — Conversational Turning
 
-**Goal**: Canned cycles on Android, executed by Pico. **Requires X stepper.**
+**Goal**: Canned cycles on Android, executed by Pico. **Replaced by `docs/conversational-turning.md`**, which also works without an X stepper for turning, facing and threads.
 
 | Operation | Description |
 |---|---|
@@ -400,8 +400,7 @@ States: `idle`, `jogging`, `threading`, `cycle`, `feed_hold`, `alarm`
 {"cmd":"set_retract","mode":"spring"}
 {"cmd":"engage"}
 {"cmd":"disengage"}
-{"cmd":"cycle_start","op":"face","params":{"start_x":25.0,"end_x":0,"feed":0.15,"mode":"mm_rev"}}
-{"cmd":"cycle_start","op":"thread","params":{"pitch":1.5,"dir":"rh","start_z":0,"end_z":-20,"depth":0.92,"passes":6,"retract":"spring"}}
+{"cmd":"cycle_begin", ...}   // turning cycles: see docs/conversational-turning.md, section 8.3
 {"cmd":"feed_hold"}
 {"cmd":"abort"}
 {"cmd":"set_offset","tool":1,"x":0.0,"z":(USB or BLE) 0.0}

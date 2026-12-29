@@ -134,3 +134,35 @@ See `docs/els-bring-up.md` for the full step-by-step procedure. This section is 
 - [ ] Unplug the GP14 wire during a jog → the same
 - [ ] Motors and VFD running for 5 minutes: no false E-stop. If there is one, add 1 kΩ from GP14 to 3.3 V and 100 nF to ground at the Pico
 - [ ] `CMD_RESET_FAULT` clears to IDLE
+
+## Turning cycles
+
+Do these after the ELS bring-up and the E-stop test. Start **without a workpiece and with the tool well away from the chuck**, then in plastic or aluminium, and keep a hand on feed hold. Set the machine zero of Z and X first.
+
+### Without cutting
+
+- [ ] Check refuses while Z or X has no machine zero, and names the pass when a limit is in the way
+- [ ] Start refuses while the spindle stands, runs backward, or runs at another speed
+- [ ] GP17 starts, continues after a pause and resumes after a hold; holding it down does nothing more
+- [ ] Feed hold in a pass stops the slide; Resume ends the pass at the same Z
+- [ ] Stop moves X clear (with an X motor) and releases the drives
+- [ ] E-stop and its unplugged wire stop a running cycle at once, and it has to be checked again
+- [ ] Unplug the USB cable in a pass: the slide stops within about 2 s
+- [ ] Stop the spindle in a pass: the slide stops with it, and the cycle holds after 2 s
+- [ ] With an indicator: Z ends within 0.05 mm of the same place in ten passes. Set `z_backlash_mm` and `x_backlash_mm` until the position hold no longer comes up
+
+### X by hand
+
+- [ ] Ø 30 to Ø 24 × 40 mm: the screen asks for each diameter, and Start stays locked until X is there
+- [ ] Turning X inward during a pass makes the cycle hold
+- [ ] M12 × 1.75 over all passes stays in one groove, and a nut fits
+
+### X with a motor
+
+- [ ] X moves the right way: a positive move goes away from the centre
+- [ ] The diameter is within 0.03 mm over five parts
+- [ ] The tool leaves a thread cleanly, and Z stops before the shoulder
+- [ ] Feed hold in a thread pulls the tool out, and Resume meets the same groove
+- [ ] A 5° taper is within 0.05° over 40 mm, also after a feed hold
+- [ ] A groove is within 0.05 mm in width and depth
+- [ ] Parting off stops before the last 2 mm, and the part comes off cleanly

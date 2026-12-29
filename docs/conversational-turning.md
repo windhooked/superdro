@@ -1,6 +1,6 @@
 # Conversational Turning — Specification
 
-Status: draft for review, 29 December 2026. Builds on the electronic leadscrew (Phase 2) and replaces the outline of Phase 3 in `prd.md`.
+Status, 29 December 2026: built and tested in simulation, **not yet run on a machine**. The open points are in sections 10 and 11. Builds on the electronic leadscrew (Phase 2) and replaces the outline of Phase 3 in `prd.md`.
 
 The operator chooses an operation, fills in a few numbers, and the controller runs the passes. Nobody writes G-code.
 
@@ -71,7 +71,7 @@ Each pass has two presses, because the operator's hand is on the cross slide:
 3. The controller cuts to the end position and stops there.
 4. The screen shows **"Move the tool clear"**. Once X is clear by the set distance, a second press returns Z to the start.
 
-The controller checks X itself on every press. If X moves inward by more than 0.05 mm on the diameter during a cut, the cycle holds.
+The controller checks X itself on every press. If X moves inward by more than 0.07 mm on the diameter from the position asked for during a cut, the cycle holds.
 
 **Compound slide:** the X scale cannot see it. When the operator feeds a thread with the compound, the screen shows the setting for each pass, but the controller can only check that X is back at the same position. The screen says so.
 
@@ -106,7 +106,7 @@ Positions are whole micrometres in the coordinates of the readout. X is always a
 |---|---|---|
 | Rapid | `["r","x",15567]` | Move one axis at rapid speed. Never two axes at once |
 | Cut | `["c",14067,-39800,200]` | Straight line to X, Z at 200 µm per turn |
-| Thread | `["t",-20000,1750,1,0,1000]` | Follow the spindle to Z: pitch in µm, hand (1 right, -1 left), start index, X pull-out |
+| Thread | `["t",-20000,0,1000]` | Follow the spindle to Z: start index, X pull-out at the end (0: stop in the thread). Pitch and hand are the same for the whole operation, see 8.3 |
 | Dwell | `["d",2]` | Wait for 2 turns of the spindle |
 | Wait | `["w","pass",1]` | Wait for the operator. 1: skipped when pause mode is off |
 | Dial | `["x",14067,10]` | Wait until X is there by hand, within 10 µm on the radius, and Start is pressed |
@@ -171,7 +171,7 @@ The form shows the highest rpm that fits the room available.
 
 ### 5.5 Chamfer
 
-**Inputs:** diameter, size, angle (default 45°), which edge. It works alone or as part of turning, and also corrects for the nose radius.
+**Inputs:** diameter, size along Z, angle (default 45°), Z of the edge. It works on edges that face the tailstock, alone or as part of turning, and also corrects for the nose radius.
 
 ### 5.6 Grooving
 
@@ -185,7 +185,7 @@ Wide grooves use side steps of at most 80% of the tool width, then one light pas
 
 - The tool always leaves in X only, never sideways in the cut.
 - The cycle always pauses before the last 2 mm of diameter, even with pause mode off.
-- The form asks how the part is caught and whether a tailstock centre is in use. Parting between centres is refused.
+- The form asks whether a tailstock centre is in use and refuses to part between centres. It also reminds the operator to decide how the part is caught.
 
 ## 6. Cutting values
 
@@ -203,8 +203,9 @@ Starting values for turning. They are deliberately cautious and must be checked 
 | Plastic (POM) | 100 | 200 | 1.5 mm | 0.20 / 0.10 |
 
 - Grooving and parting start at half the speed and 0.05 mm per turn.
-- A changed value is remembered for that tool, material and operation. "Use suggestion" brings the original back.
-- Each tool gains a type, nose radius, width, and reference corner.
+- A changed value is remembered for that tool, material and operation. The spindle speed is remembered as a cutting speed, so that it stays right for another diameter. "Use suggestion" brings the original back.
+- Each tool has a type, nose radius, width, and reference corner.
+- The spindle may turn at 85% to 110% of the speed asked for. Run-in and stopping distances are worked out for the highest.
 
 ## 7. Saved operations
 
@@ -248,36 +249,38 @@ After an alarm the operation has to be checked again. The reference may have mov
 
 | Command | Meaning |
 |---|---|
-| `{"cmd":"cycle_begin","id":7,"n":18,"box":[11000,17000,-41000,3000]}` | Start loading 18 blocks. The box is the smallest and largest X and Z allowed |
-| `{"cmd":"cycle_add","i":0,"b":[["r","x",14067],["c",14067,-39800,200]]}` | Add blocks from position `i` |
-| `{"cmd":"cycle_check","rpm":[200,900]}` | Check everything. The reply names the block and the reason if it fails |
-| `{"cmd":"cycle_start","id":7}` | Start or continue. Refused if the id is not the one checked |
-| `{"cmd":"cycle_pause","on":false}` | Switch pause mode |
+| `{"cmd":"cycle_begin","id":7,"n":18,"box":[11000,17000,-41000,3000],"stock":[15000,0],"pitch":17500,"dir":"rh","starts":1}` | Start loading 18 blocks. The box is the smallest and largest X and Z allowed. The stock is the radius and end face of the workpiece, which no rapid may enter. Threads: advance per turn in 0.1 µm, hand, number of starts |
+| `{"cmd":"cycle_add","i":0,"b":["c",14067,-39800,200]}` | Block number `i` |
+| `{"cmd":"cycle_check","rpm":[200,900]}` | Check everything. The reply gives the reason, and the block in `i`, if it fails |
+| `{"cmd":"cycle_start","id":7}` | Start, continue after a wait, or resume. Refused if the id is not the one checked |
+| `{"cmd":"cycle_pause","on":0}` | Switch pause mode |
 | `{"cmd":"cycle_repeat"}` | Repeat the last pass. Only while waiting |
 | `{"cmd":"cycle_stop"}` | Stop as in 8.2 |
 | `{"cmd":"alive"}` | Sign of life from the page, every 500 ms while a cycle is loaded |
 
-`feed_hold` and `resume` work as they do now. A command line can be at most 255 bytes, so the UI splits long lists. Blocks can be sent again if a reply is lost.
+`feed_hold` and `resume` work as they do now. A command line can be at most 255 bytes. Blocks can be sent again if a reply is lost.
 
-The status message gains `"cyc":{"id":7,"blk":4,"n":18,"wait":"pass"}` while a cycle is loaded.
+While a cycle is loaded the status message has `"cyc":{"id":7,"blk":4,"n":18,"wait":"pass","why":"none","pause":true,"off":[0,3]}`. `why` is the reason for a hold (`operator`, `screen`, `spindle`, `position`, `x_moved`), and `off` is scale minus motor for X and Z in µm. After an operation has come to its end the status has `"cyc_done":7`.
 
-### 8.4 What has to change in the firmware
+### 8.4 What changed in the firmware
 
-| Today | Needed |
+`mover.c` makes the straight moves, `cycle.c` loads, checks and runs the blocks, `els_slave.h` is what it shares with the thread code.
+
+| Before | Now |
 |---|---|
 | A feed or thread runs until someone stops it | Stop at a given position: begin to slow down in time to end exactly there |
 | Every stop switches the motor drives off | Drives stay on from start to end of the cycle, or the axis can be pushed out of place |
 | Z and X each follow the spindle on their own, and each slows down on its own | On a slanted cut, X follows the steps of Z (or Z those of X), so the tool stays on the line at every speed |
 | Jog is the only move without the spindle | A rapid move to a position |
 | X uses the speed and acceleration settings of Z | Own settings: `x_max_speed_mm_s`, `x_accel_mm_s2`, `x_backlash_mm`, `x_motor` |
-| `z_backlash_mm` is stored but not used | Every cut is approached from the same side, from further away than the backlash |
+| `z_backlash_mm` was stored but not used | When an axis reverses, the motor first makes the backlash (`z_backlash_mm`, `x_backlash_mm`) in extra steps |
 | Pull-out in a thread is not possible | X moves out by a set distance while Z stays in step |
 | GP17 is read but does nothing | Cycle start as in 3.1 |
 | New settings change the size of the stored block, so its checksum fails and **all settings return to defaults** | A new settings version that reads the old one |
 
 ### 8.5 Position check
 
-After every move that ends at rest, the scale is compared with the step count. More than 0.03 mm apart (adjustable) means hold, with both values on the screen. The existing check for a scale that does not follow the motor stays active during moves.
+After every move that ends at rest, the scale is compared with the step count. More than 0.03 mm apart (adjustable) means hold, with the difference on the screen. Resume then goes on from what the scale says. The existing check for a scale that does not follow the motor stays active during moves.
 
 ## 9. Safety
 
@@ -298,8 +301,10 @@ The controller refuses to start unless all of these are true:
 - Every block is inside the travel limits and inside the box.
 - Every feed and thread is within the axis speed limits at the highest rpm given.
 - Thread run-in and stopping distance fit.
-- The first move goes away from the work or stays outside the start diameter.
-- The spindle is turning forward and its speed is within the given range. The controller cannot measure direction reliably today: it reports speed without a sign, so this needs a small change.
+- No rapid enters the workpiece, and the first move starts outside it.
+- Z and X are still where they were at the check, within 0.2 mm.
+- The spindle is turning forward and its speed is within the given range.
+- The screen has been heard from in the last 2 s.
 
 The UI also checks that the cut ends at least 2 mm before the chuck jaws, based on the workpiece length entered. **The controller does not know where the chuck is.** A wrong length or zero point can still cause a crash, so the first pass of a new operation should be watched with a hand on feed hold.
 
@@ -310,6 +315,8 @@ The UI also checks that the cut ends at least 2 mm before the chuck jaws, based 
 - A cycle never continues by itself after a hold, a lost connection or an alarm.
 
 ## 10. Delivery
+
+The software of stages 1 to 5 is done, for both X setups. It has only run in simulation: the firmware against simulated spindle, motors and scales, and the screen against the simulated lathe. **Every hardware test below is still open**, and stage 0 comes first. The steps are in `docs/integration-test-checklist.md`.
 
 Each stage is usable by itself. Hardware tests follow the stage they belong to.
 

@@ -128,7 +128,7 @@ CI runs all of the above on every push via GitHub Actions.
 |---|---|---|
 | 1 — DRO | Complete (pending hardware integration test) | X, Z, RPM live display |
 | 2 — ELS | In progress | Spindle-synchronized Z threading |
-| 3 — Conversational | Planned | Canned cycles — requires X stepper |
+| 3 — Conversational | Software done, not yet run on a machine | Turning, facing, threads, tapers, chamfers, grooves, parting. Turning, facing and threads also without a motor on X. See `docs/conversational-turning.md` |
 
 ## License
 

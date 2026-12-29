@@ -58,9 +58,20 @@ superdro/
 - [x] `src/els.c/.h` — shim API: `els_set_pitch`, `els_engage`, `els_disengage`, `els_feed_hold`, `els_resume`
 - [x] `src/config.c` — flash buffer enlarged to sector size; `config_get_mutable()` for dynamic thread table
 - [x] `src/stepper.c/.h` — multi-axis refactor (Z/X/C), PIO Z stepper driver
-- [x] `firmware/test/` — full unit test suite (15 targets), host-compiled with mocked Pico SDK
+- [x] `firmware/test/` — full unit test suite, host-compiled with mocked Pico SDK
 - [ ] `src/protocol.c` — new JSON command parsers (arm, feed, jog, disengage, feed_hold, resume, reset_fault) + new status fields
 - [ ] Hardware bring-up (see `docs/els-bring-up.md`)
+
+### Implementation Status (Phase 3 — Conversational turning)
+
+Spec: `docs/conversational-turning.md`. The UI plans the passes, the controller checks and runs them.
+
+- [x] `src/mover.c/.h` — straight moves to an exact position, on Z, X or both
+- [x] `src/cycle.c/.h` — loads, checks and runs the blocks; states CYCLE_READY / RUN / WAIT / HOLD / STOP
+- [x] `src/protocol.c` — `cycle_*` commands, `alive`, `cyc` in the status
+- [x] `webapp/internal/serial/simcycle.go` — the same on the simulated lathe
+- [x] `webapp/ui/src/plan.ts`, `cutting.ts`, `cycles.ts`, `CycleView.tsx`, `Path.tsx` — planner, suggested values, state, screens, picture
+- [ ] On the machine (see `docs/integration-test-checklist.md`)
 
 ## Key Hardware Decisions
 
