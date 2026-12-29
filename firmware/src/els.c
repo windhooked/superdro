@@ -1,5 +1,6 @@
 #include "els.h"
 #include "els_fsm.h"
+#include "els_slave.h"
 #include "spindle.h"
 #include "config.h"
 #include "els_engine.h"
@@ -44,24 +45,12 @@ float els_get_pitch(void) {
     return s_pitch_mm;
 }
 
-// Z steps per spindle count for a pitch, as an exact ratio. Worked out from the present
-// settings every time, so that a changed belt, leadscrew or encoder always counts.
-static bool thread_ratio(float pitch_mm, int64_t *num, int64_t *den) {
-    const machine_config_t *cfg = config_get_all();
-    int64_t pitch = (int64_t)(pitch_mm * 10000.0f + 0.5f);
-    int64_t screw = (int64_t)(cfg->z_leadscrew_pitch_mm * 10000.0f + 0.5f);
-    int64_t belt  = (int64_t)(cfg->z_belt_ratio * 100000.0f + 0.5f);
-    *num = pitch * cfg->z_steps_per_rev * belt;
-    *den = screw * cfg->spindle_counts_per_rev * 100000;
-    return *num > 0 && *den > 0;
-}
-
 bool els_engage(void) {
     if (s_pitch_mm <= 0.0f) return false;
     if (els_fsm_get_state() != ELS_STATE_IDLE) return false;
 
     int64_t num, den;
-    if (!thread_ratio(s_pitch_mm, &num, &den)) return false;
+    if (!els_thread_ratio(s_pitch_mm, &num, &den)) return false;
     return els_arm_threading(num, den, s_starts, s_start_index);
 }
 
@@ -169,10 +158,14 @@ void els_button_engage(void) {
 
 void els_button_feed_hold(void) {
     els_state_t st = els_fsm_get_state();
-    bool held = (st == ELS_STATE_THREADING_HOLD || st == ELS_STATE_FEED_HOLD) &&
-                !els_fsm_resume_pending();
+    bool held = ((st == ELS_STATE_THREADING_HOLD || st == ELS_STATE_FEED_HOLD) &&
+                 !els_fsm_resume_pending()) || st == ELS_STATE_CYCLE_HOLD;
     if (held) els_resume();
     else els_feed_hold();
+}
+
+void els_button_cycle_start(void) {
+    els_fsm_event(CMD_CYCLE_START, 0);
 }
 
 const els_status_t *els_status_read(void) {

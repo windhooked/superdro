@@ -9,6 +9,10 @@ static machine_state_t machine_state(els_state_t st) {
         case ELS_STATE_THREADING_HOLD:
         case ELS_STATE_FEED_HOLD:         return STATE_FEED_HOLD;
         case ELS_STATE_JOG:               return STATE_JOGGING;
+        case ELS_STATE_CYCLE_RUN:
+        case ELS_STATE_CYCLE_WAIT:
+        case ELS_STATE_CYCLE_STOP:        return STATE_CYCLE;
+        case ELS_STATE_CYCLE_HOLD:        return STATE_FEED_HOLD;
         case ELS_STATE_FAULT:             return STATE_ALARM;
         default:                          return STATE_IDLE;
     }
@@ -21,7 +25,8 @@ void status_build(status_snapshot_t *out, const els_status_t *els) {
         .rpm           = els->spindle_rpm,
         .state         = els->estop ? STATE_ALARM : machine_state(els->state),
         .feed_hold     = (els->state == ELS_STATE_THREADING_HOLD ||
-                          els->state == ELS_STATE_FEED_HOLD),
+                          els->state == ELS_STATE_FEED_HOLD ||
+                          els->state == ELS_STATE_CYCLE_HOLD),
         .estop         = els->estop,
         .pitch_mm      = els_get_pitch(),
         .left_hand     = els_get_left_hand(),
@@ -39,4 +44,5 @@ void status_build(status_snapshot_t *out, const els_status_t *els) {
         .z_mach_mm     = travel_position_mm(AXIS_Z),
         .index_latched = els->index_latched,
     };
+    cycle_status(&out->cycle);
 }

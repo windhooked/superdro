@@ -4,6 +4,7 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include "els_fsm.h"   // els_state_t, els_fault_code_t
+#include "cycle.h"
 
 // Machine state reported to Android
 typedef enum {
@@ -39,6 +40,7 @@ typedef struct {
     float            x_mach_mm;      // machine coordinates (valid when homed)
     float            z_mach_mm;
     bool             index_latched;  // true when index latch is pending
+    cycle_status_t   cycle;          // sent while one is loaded, and when it has ended
 } status_snapshot_t;
 
 // Initialize USB CDC serial

@@ -21,6 +21,8 @@ add_executable(superdro
     src/travel.c
     src/els_fsm.c
     src/els.c
+    src/mover.c
+    src/cycle.c
     src/protocol.c
     src/status.c
     src/safety.c

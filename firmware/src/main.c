@@ -8,6 +8,7 @@
 #include "spindle.h"
 #include "stepper.h"
 #include "els.h"
+#include "cycle.h"
 #include "protocol.h"
 #include "safety.h"
 #include "status.h"
@@ -33,6 +34,7 @@ static void core1_main(void) {
             protocol_send_status(&snap);
         }
 
+        cycle_watch();
         safety_led_update();
         sleep_ms(20); // ~50 Hz
     }
@@ -79,6 +81,13 @@ int main(void) {
             bool fh_now = button_feed_hold_pressed();
             if (fh_now && !prev_fh) els_button_feed_hold();
             prev_fh = fh_now;
+        }
+
+        {
+            static bool prev_start = false;
+            bool start_now = button_cycle_start_pressed();
+            if (start_now && !prev_start) els_button_cycle_start();
+            prev_start = start_now;
         }
 
         // Update glass-scale DRO (X/Z encoders)
