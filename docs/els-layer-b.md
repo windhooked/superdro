@@ -454,8 +454,8 @@ typedef enum {
     CMD_JOG_STOP          = 0x05,
     CMD_INDEX_TO          = 0x06,  // payload: target angle (uint16, 0.1° units)
     CMD_DISARM            = 0x07,  // ARMED → IDLE
-    CMD_DISENGAGE         = 0x08,  // any ENGAGED → IDLE
-    CMD_FEED_HOLD         = 0x09,  // Stops any motion: threading/feed → hold, jog/index → stop, armed → IDLE
+    CMD_DISENGAGE         = 0x08,  // any ENGAGED → slows down, then IDLE
+    CMD_FEED_HOLD         = 0x09,  // Slows any motion down: threading/feed → hold, jog/index → stop, armed → IDLE
     CMD_RESUME            = 0x0A,  // THREADING_HOLD → THREADING_ENGAGED
     CMD_RESET_FAULT       = 0x0B,  // FAULT → IDLE (only allowed transition out of FAULT)
     CMD_SET_RATIO         = 0x0C,  // two-word command: [opcode] [num<<32|den — second word]
@@ -771,8 +771,8 @@ New JSON commands in rx parser. `dir` is `"rh"` or `"lh"`. With the spindle turn
 | `"jog"` | `axis`, `dir`, `ms` (default 250, max 5000) | `els_jog_start` |
 | `"jog_stop"` | `axis` | `els_jog_stop` |
 | `"index"` | `angle_tenths` | `els_index_to` |
-| `"disengage"` | — | `els_disengage` |
-| `"feed_hold"` | — | `els_feed_hold` |
+| `"disengage"` | — | `els_disengage` (slows down within `z_accel_mm_s2`; the state changes to idle once at rest) |
+| `"feed_hold"` | — | `els_feed_hold` (slows down the same way) |
 | `"resume"` | — | `els_resume` (a thread waits for the spindle angle where the hold began) |
 | `"reset_fault"` | — | `els_reset_fault` |
 

@@ -33,6 +33,14 @@ void follow_start(follow_t *f);
 // Core 0 hot path. __not_in_flash_func.
 uint32_t follow_next(follow_t *f, float v_spindle, int32_t lag);
 
+// Before slowing down to a stop. The axis may have been waiting for a slow or stopped
+// spindle, so its speed is no more than one step in the time since the last one. Core 0.
+void follow_brake(follow_t *f, uint32_t us_since_step);
+
+// Period in clock cycles for the next step while slowing down, or 0 once the axis is slow
+// enough to stop. Core 0 hot path. __not_in_flash_func.
+uint32_t follow_slow_down(follow_t *f);
+
 // Steps the axis may rightfully owe at this spindle speed: 0 once synced.
 // Core 0 hot path. __not_in_flash_func.
 int32_t follow_allowed_lag(const follow_t *f, float v_spindle);

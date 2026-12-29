@@ -83,7 +83,8 @@ els_fault_code_t els_fsm_get_fault(void);
 // True while the axis is jogging in this direction and has not begun to stop.
 bool             els_fsm_jogging(stepper_axis_t axis, bool forward);
 
-// True when a thread is held and waiting for the spindle angle to resume.
+// True when held and asked to resume: a feed goes on once it has stopped, a thread also
+// waits for the spindle angle.
 bool             els_fsm_resume_pending(void);
 
 // Core 1: hold Core 0 in RAM, with interrupts off, so that flash can be written.

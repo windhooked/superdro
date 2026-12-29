@@ -169,8 +169,8 @@ void els_button_engage(void) {
 
 void els_button_feed_hold(void) {
     els_state_t st = els_fsm_get_state();
-    bool held = (st == ELS_STATE_THREADING_HOLD && !els_fsm_resume_pending()) ||
-                st == ELS_STATE_FEED_HOLD;
+    bool held = (st == ELS_STATE_THREADING_HOLD || st == ELS_STATE_FEED_HOLD) &&
+                !els_fsm_resume_pending();
     if (held) els_resume();
     else els_feed_hold();
 }

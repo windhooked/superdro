@@ -29,6 +29,8 @@ typedef struct {
     bool     reverse;     // moves in the negative direction for a forward spindle
     int8_t   dir;         // direction output: +1, -1, or 0 while changing
     uint32_t dir_us;      // when dir last changed
+    uint32_t step_us;     // when a step was last queued or waiting in the queue
+    uint32_t period_us;   // period of the last queued step
 } slave_t;
 static slave_t s_slave[2];                      // AXIS_Z, AXIS_X
 #define DIR_SETTLE_US  8u   // direction steady before and after a step pulse
@@ -57,8 +59,12 @@ static uint32_t   s_jog_period_us   = 0;   // period of the last queued step
 
 // Feed hold
 static els_state_t s_held_state = ELS_STATE_FEED_ENGAGED;  // state to resume to
-static int32_t     s_hold_phase = 0;       // spindle counts since the hold, mod one rev
+static int64_t     s_owed = 0;             // held thread: how far the axis is behind the
+                                           // spindle, less whole turns. ratio_den is one step
 static bool        s_resume_pending = false;
+
+// Slaved axes slowing down to a stop, and what comes after it
+static enum { STOP_NONE, STOP_HOLD, STOP_RELEASE } s_stop = STOP_NONE;
 
 // Commands completed by Core 0, so Core 1 can wait for its own
 static volatile uint32_t s_cmds_done = 0;
@@ -86,6 +92,9 @@ static void __not_in_flash_func(enter_fault)(els_fault_code_t code) {
     bool was_idle = (s_state == ELS_STATE_IDLE);
     s_state = ELS_STATE_FAULT;
     s_fault = code;
+    s_stop  = STOP_NONE;
+    follow_start(&s_slave[AXIS_Z].speed);
+    follow_start(&s_slave[AXIS_X].speed);
     // Nothing is stepping in IDLE, and stepper_stop() re-initialises the PIO,
     // which can put a pulse on the C-axis output (it has no enable line)
     if (!was_idle) {
@@ -152,6 +161,8 @@ static els_fault_code_t __not_in_flash_func(advance_axis)(stepper_axis_t ax_id) 
         if (pushed < 0) return ELS_FAULT_SOFT_LIMIT;
         if (pushed == 0) break;
         queued++;
+        sl->step_us   = time_us_32();
+        sl->period_us = period / 125u;
     }
     return ELS_FAULT_NONE;
 }
@@ -259,20 +270,96 @@ static bool __not_in_flash_func(thread_progress)(void) {
     return s_behind <= tolerance;
 }
 
-// Count spindle movement during a hold. Once a resume is requested, carry on when
-// the spindle is back at the angle where the hold began: the axis has not moved
-// and is then a whole number of leads behind, so the tool meets the same groove.
-static bool __not_in_flash_func(thread_resume_ready)(void) {
-    int32_t rev = (int32_t)config_get_all()->spindle_counts_per_rev;
-    if (rev <= 0) return false;
-    s_hold_phase += s_spindle_delta;
-    bool passed = s_hold_phase >= rev;
-    while (s_hold_phase >= rev) s_hold_phase -= rev;
-    while (s_hold_phase < 0)    s_hold_phase += rev;
-    if (!passed || !s_resume_pending) return false;
+// ---- Stopping slaved axes ----
 
-    s_spindle_delta = s_hold_phase;   // counts since passing the hold angle
+static inline int64_t __not_in_flash_func(turn_units)(void) {
+    return (int64_t)config_get_all()->spindle_counts_per_rev * s_engine[AXIS_Z].ratio_num;
+}
+
+// Slow one axis down. Returns true once it is at rest and its last step is over.
+static bool __not_in_flash_func(brake_axis)(stepper_axis_t ax_id) {
+    els_axis_state_t *ax = &s_engine[ax_id];
+    slave_t *sl  = &s_slave[ax_id];
+    uint32_t now = time_us_32();
+    bool forward = sl->dir > 0;
+
+    while (sl->speed.v > 0.0f && stepper_fifo_free(ax_id) > 0) {
+        if (travel_room(ax_id, ax->position, forward) <= 0) {
+            follow_start(&sl->speed);      // never past a limit, not even to slow down
+            break;
+        }
+        uint32_t period = follow_slow_down(&sl->speed);
+        if (period == 0) break;
+        stepper_push_period(ax_id, period);
+        ax->position += forward ? 1 : -1;
+        if (ax_id == AXIS_Z) s_owed -= ax->ratio_den;
+        sl->period_us = period / 125u;
+    }
+    if (!stepper_queue_empty(ax_id)) sl->step_us = now;
+    return sl->speed.v <= 0.0f && stepper_queue_empty(ax_id) &&
+           now - sl->step_us >= sl->period_us;
+}
+
+// Slow down, and once at rest hold or release the axes
+static void __not_in_flash_func(stop_step)(void) {
+    for (int a = AXIS_Z; a <= AXIS_X; a++) {
+        if (s_slave[a].speed.v > 0.0f && !travel_scale_ok((stepper_axis_t)a, s_engine[a].position)) {
+            enter_fault(ELS_FAULT_SCALE_MISMATCH);
+            return;
+        }
+    }
+    bool z = brake_axis(AXIS_Z);
+    bool x = brake_axis(AXIS_X);
+    if (!z || !x) return;
+    if (s_stop == STOP_RELEASE) {
+        stepper_enable(AXIS_Z, false);
+        stepper_enable(AXIS_X, false);
+        s_state = ELS_STATE_IDLE;
+    }
+    s_stop = STOP_NONE;
+}
+
+// Stop following the spindle and begin to slow down. Can also turn a hold into a release.
+static void __not_in_flash_func(begin_stop)(bool release) {
+    bool stopping = s_stop != STOP_NONE;
+    s_stop = release ? STOP_RELEASE : STOP_HOLD;
+    if (!stopping) {
+        uint32_t now = time_us_32();
+        for (int a = AXIS_Z; a <= AXIS_X; a++) {
+            s_engine[a].backlog = 0;
+            follow_brake(&s_slave[a].speed, now - s_slave[a].step_us);
+        }
+    }
+    stop_step();      // an axis that is not moving has stopped already
+}
+
+// Keep count of what a held thread owes, through the slowing down and the wait. Once a
+// resume is requested, carry on when that is a whole number of turns: the tool then meets
+// the same groove. Those turns are dropped, the rest is left to the engine.
+static bool __not_in_flash_func(thread_resume_ready)(void) {
+    int64_t turn = turn_units();
+    if (turn <= 0) return false;
+    s_owed += (int64_t)s_spindle_delta * s_engine[AXIS_Z].ratio_num;
+    bool passed = s_owed >= turn;
+    while (s_owed >= turn) s_owed -= turn;
+    while (s_owed < 0)     s_owed += turn;
+    if (!passed || !s_resume_pending || s_stop != STOP_NONE) return false;
+
+    els_axis_state_t *ax = &s_engine[AXIS_Z];
+    int sign = s_slave[AXIS_Z].reverse ? -1 : 1;
+    int32_t steps = 0;
+    while (s_owed >= ax->ratio_den) { s_owed -= ax->ratio_den; steps++; }
+    ax->backlog     = sign * steps;
+    ax->accumulator = sign * s_owed;
+    s_spindle_delta = 0;              // counted above
     return true;
+}
+
+static void __not_in_flash_func(resume_feed)(void) {
+    s_resume_pending = false;
+    follow_start(&s_slave[AXIS_Z].speed);
+    follow_start(&s_slave[AXIS_X].speed);
+    s_state = s_held_state;
 }
 
 // Runs from RAM only, touching nothing in flash, until Core 1 is done.
@@ -417,30 +504,34 @@ static void __not_in_flash_func(process_command)(uint32_t word) {
             s_state == ELS_STATE_FEED_ENGAGED      ||
             s_state == ELS_STATE_FEED_HOLD         ||
             s_state == ELS_STATE_TAPER_ENGAGED) {
-            stepper_stop(AXIS_Z);
-            stepper_stop(AXIS_X);
-            stepper_enable(AXIS_Z, false);
-            stepper_enable(AXIS_X, false);
-            s_state = ELS_STATE_IDLE;
+            begin_stop(true);              // the state changes once at rest
         }
         break;
 
     case CMD_FEED_HOLD:
-        // Stops every kind of motion. Slaved axes just get no new steps: the few
-        // already queued finish, so the step count stays true.
+        // Stops every kind of motion
+        if (s_stop == STOP_RELEASE) break; // already stopping for good
         switch (s_state) {
-        case ELS_STATE_THREADING_ENGAGED:
-            s_hold_phase = -s_behind;
+        case ELS_STATE_THREADING_ENGAGED: {
+            const els_axis_state_t *ax = &s_engine[AXIS_Z];
+            s_owed = (int64_t)ax->backlog * ax->ratio_den + ax->accumulator;
+            if (s_slave[AXIS_Z].reverse) s_owed = -s_owed;
+            s_owed -= (int64_t)s_behind * ax->ratio_num;
             s_resume_pending = false;
             s_state = ELS_STATE_THREADING_HOLD;
+            begin_stop(false);
             break;
+        }
         case ELS_STATE_THREADING_HOLD:
+        case ELS_STATE_FEED_HOLD:
             s_resume_pending = false;
             break;
         case ELS_STATE_FEED_ENGAGED:
         case ELS_STATE_TAPER_ENGAGED:
             s_held_state = s_state;
+            s_resume_pending = false;
             s_state = ELS_STATE_FEED_HOLD;
+            begin_stop(false);
             break;
         case ELS_STATE_THREADING_ARMED:
             // Not cutting yet, but would start by itself at the next index
@@ -456,12 +547,12 @@ static void __not_in_flash_func(process_command)(uint32_t word) {
         break;
 
     case CMD_RESUME:
+        if (s_stop == STOP_RELEASE) break;
         if (s_state == ELS_STATE_THREADING_HOLD) {
             s_resume_pending = true;   // see thread_resume_ready()
         } else if (s_state == ELS_STATE_FEED_HOLD) {
-            follow_start(&s_slave[AXIS_Z].speed);
-            follow_start(&s_slave[AXIS_X].speed);
-            s_state = s_held_state;
+            if (s_stop == STOP_NONE) resume_feed();
+            else s_resume_pending = true;  // once it has stopped
         }
         break;
 
@@ -490,6 +581,7 @@ void els_fsm_init(void) {
     s_state = ELS_STATE_IDLE;
     s_fault = ELS_FAULT_NONE;
     s_resume_pending = false;
+    s_stop = STOP_NONE;
     s_jog_ramp.phase = JOG_RAMP_IDLE;
     memset(s_engine, 0, sizeof(s_engine));
     travel_init();
@@ -517,6 +609,11 @@ void __not_in_flash_func(els_fsm_step)(void) {
     if (safety_estop_active() && s_state != ELS_STATE_FAULT) {
         enter_fault(ELS_FAULT_ESTOP);
         return;
+    }
+
+    if (s_stop != STOP_NONE) {
+        stop_step();
+        if (s_stop == STOP_RELEASE) return;
     }
 
     switch (s_state) {
@@ -551,7 +648,7 @@ void __not_in_flash_func(els_fsm_step)(void) {
         break;
 
     case ELS_STATE_THREADING_HOLD:
-        // Hold: no steps, spindle may be running
+        // Slowing down or at rest, spindle may be running
         if (!thread_resume_ready()) break;
         s_resume_pending = false;
         if (spindle_index_fault()) {   // the angle can no longer be trusted
@@ -565,6 +662,7 @@ void __not_in_flash_func(els_fsm_step)(void) {
         break;
 
     case ELS_STATE_FEED_HOLD:
+        if (s_resume_pending && s_stop == STOP_NONE) resume_feed();
         break;
 
     case ELS_STATE_FEED_ENGAGED:
@@ -654,7 +752,8 @@ bool __not_in_flash_func(els_fsm_jogging)(stepper_axis_t axis, bool forward) {
 }
 
 bool els_fsm_resume_pending(void) {
-    return s_state == ELS_STATE_THREADING_HOLD && s_resume_pending;
+    return (s_state == ELS_STATE_THREADING_HOLD || s_state == ELS_STATE_FEED_HOLD) &&
+           s_resume_pending;
 }
 
 els_state_t els_fsm_get_state(void) {

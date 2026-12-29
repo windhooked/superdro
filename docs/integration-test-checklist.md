@@ -84,7 +84,7 @@ See `docs/els-bring-up.md` for the full step-by-step procedure. This section is 
 - [ ] Webapp: ENGAGE with the spindle turning → ENGAGED, Z follows, DISENGAGE stops it
 - [ ] Rocking the chuck by about 1° while armed or stopped in mid thread does not fault
 - [ ] Step pulses visible on LA at correct rate relative to spindle
-- [ ] `els_disengage()` stops Z motion, state = IDLE
+- [ ] `els_disengage()` slows Z down to a stop, then state = IDLE
 - [ ] M10×1.5 at 200, 500 and 800 RPM: no fault, and scribe passes at all three speeds share one groove after the run-in
 - [ ] Spindle forward: RH thread moves toward the chuck (Z decreases), LH away from it; check without a workpiece
 - [ ] Direction is right from the first step after jogging the other way
@@ -99,8 +99,9 @@ See `docs/els-bring-up.md` for the full step-by-step procedure. This section is 
 - [ ] RESET clears fault, returns to IDLE
 
 ### Step 4 — Feed hold / resume
-- [ ] `els_feed_hold()` while threading → state = THREADING_HOLD, Z stops
-- [ ] `els_feed_hold()` while feeding → state = FEED_HOLD, Z stops; resume continues
+- [ ] `els_feed_hold()` while threading → state = THREADING_HOLD, Z slows down and stops
+- [ ] `els_feed_hold()` while feeding → state = FEED_HOLD, Z slows down and stops; resume continues
+- [ ] Hold and disengage at 5, 10 and 20 mm/s: smooth stop, no driver alarm, overrun about v² / (2 × `z_accel_mm_s2`) (0.13, 0.5 and 2 mm at 100 mm/s²)
 - [ ] Threading resume waits for the spindle, then follows the same groove (scribe pass)
 - [ ] `els_resume()` → state = THREADING_ENGAGED, Z resumes in sync
 

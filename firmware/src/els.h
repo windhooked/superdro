@@ -18,6 +18,8 @@ void        els_update(void);   // Core 0 hot loop — calls els_fsm_step + publ
 bool        els_set_pitch(float pitch_mm);
 float       els_get_pitch(void);
 bool        els_engage(void);       // arms threading with the pitch and starts last set
+// Both slow a moving axis down within z_accel_mm_s2, so it travels another v^2 / 2a.
+// After els_disengage() the state stays as it is until the axis is at rest, then IDLE.
 void        els_disengage(void);
 void        els_feed_hold(void);
 void        els_resume(void);

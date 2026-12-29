@@ -60,6 +60,20 @@ uint32_t __not_in_flash_func(follow_next)(follow_t *f, float v_spindle, int32_t 
     return (uint32_t)(SYS_HZ / next);
 }
 
+void __not_in_flash_func(follow_brake)(follow_t *f, uint32_t us_since_step) {
+    if (f->v * (float)us_since_step > 1e6f) f->v = 1e6f / (float)us_since_step;
+}
+
+uint32_t __not_in_flash_func(follow_slow_down)(follow_t *f) {
+    float v2 = f->v * f->v - 2.0f * f->accel;
+    if (v2 < f->v_start * f->v_start) {     // the speed it could also start from
+        follow_start(f);
+        return 0;
+    }
+    f->v = sqrtf(v2);
+    return (uint32_t)(SYS_HZ / f->v);
+}
+
 int32_t __not_in_flash_func(follow_allowed_lag)(const follow_t *f, float v_spindle) {
     if (f->synced) return 0;
     // v^2 / 2a is owed when the axis first reaches the spindle speed. Allow twice

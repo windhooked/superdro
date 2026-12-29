@@ -438,6 +438,144 @@ TEST(test_resume_waits_for_a_stopped_spindle) {
     assert(els_get_state() == ELS_STATE_THREADING_ENGAGED && along() > held);
 }
 
+// ---- Slowing down ----
+
+// After a stop command: the axis must slow down within the acceleration and come to rest
+// from a low speed, in the distance that takes
+static void assert_slows_down(stepper_axis_t a, double mm_s) {
+    double per_mm = 1000.0 / 6.0;
+    if (a == AXIS_X) per_mm = (double)config_get_all()->x_steps_per_mm;
+    double acc = 100.0 * per_mm, v = 0, prev_t = sim[a].last_step;
+    int32_t from = sim[a].pos, pos = from;
+    double quiet_since = (double)_mock_time_us;
+    while ((double)_mock_time_us - quiet_since < 50000) {
+        tick();
+        if (sim[a].pos == pos) continue;
+        assert(abs(sim[a].pos - pos) == 1);
+        double now = 1e6 / (sim[a].last_step - prev_t);
+        // Up to 4 queued steps keep the old speed. Times are only known to 10 us
+        double blur = now * now * 2.0 * LOOP_US / 1e6;
+        if (v > 0) assert(now < v + 2 * blur && v * v - now * now < 2.0 * acc * 1.1 + 4 * v * blur);
+        v = now; pos = sim[a].pos; prev_t = sim[a].last_step;
+        quiet_since = (double)_mock_time_us;
+    }
+    assert(v < 1.8 * sqrt(2.0 * acc));     // the last interval is the period of the step before
+    double mm = abs(pos - from) / per_mm, want = mm_s * mm_s / 200.0;
+    assert(mm > want * 0.95 - 0.03 && mm < want * 1.05 + 5.0 / per_mm);
+    assert(sim[a].steps_while_disabled == 0);
+}
+
+TEST(test_feed_and_thread_slow_down) {
+    for (int mode = 0; mode < 4; mode++) for (int hold = 0; hold < 2; hold++) {
+        setup();
+        stepper_axis_t a = mode == 1 ? AXIS_X : AXIS_Z;
+        double mm_s = 20.0;
+        rpm = 800;
+        if (mode < 2) assert(els_start_feed(1500, mode == 0 ? 1 : 2, -1));
+        else { els_set_left_hand(mode == 3); assert(els_set_pitch(1.5f) && els_engage()); }
+        run_ms(1300);
+        els_state_t moving = els_get_state();
+        if (hold) els_feed_hold(); else els_disengage();
+        if (hold) assert(els_get_state() == (mode < 2 ? ELS_STATE_FEED_HOLD : ELS_STATE_THREADING_HOLD));
+        else {
+            assert(els_get_state() == moving);             // not idle while it moves
+            assert(!els_engage() && !els_jog_start(AXIS_Z, 1, 100));
+            els_feed_hold(); els_resume();                 // cannot undo it
+        }
+        assert_slows_down(a, mm_s);
+        assert(els_get_state() == (hold ? (mode < 2 ? ELS_STATE_FEED_HOLD : ELS_STATE_THREADING_HOLD)
+                                        : ELS_STATE_IDLE));
+        assert(sim[a].enabled == hold);                    // a hold keeps the torque on
+        const els_status_t *st = els_status_read();
+        assert((a == AXIS_Z ? st->z_pos_steps : st->x_pos_steps) == sim[a].pos);
+        if (hold) { els_disengage(); assert(els_get_state() == ELS_STATE_IDLE && !sim[a].enabled); }
+    }
+}
+
+// Hold at speed, also during the run-in, and resume at once or later: always the same groove
+TEST(test_fast_hold_keeps_the_groove) {
+    static const double speed[] = {150, 450, 800};
+    for (int trial = 0; trial < 36; trial++) {
+        setup();
+        els_set_left_hand(trial & 1);
+        double lead = 1.5 * 1000 / 6.0;
+        rpm = speed[trial % 3];
+        assert(els_set_pitch(1.5f) && els_engage());
+        while (els_get_state() == ELS_STATE_THREADING_ARMED) tick();
+        int32_t index = spindle_cnt / CPR * CPR;
+        run_ms(trial < 12 ? 20 + trial * 9.3 : 900 + trial * 17.7);
+        els_feed_hold();
+        run_ms(trial % 4 * 61.7);
+        els_resume();
+        assert(els_fsm_resume_pending());
+        for (int i = 0; i < 200000 && els_get_state() == ELS_STATE_THREADING_HOLD; i++) tick();
+        run_ms(1100);
+        assert(els_get_state() == ELS_STATE_THREADING_ENGAGED);
+        double leads = ((spindle_pos - index) / CPR * lead - along()) / lead;
+        assert(leads > 0.5);
+        double off = (leads - round(leads)) * 1.5;         // mm
+        assert(off > -0.007 && off < 0.013);
+    }
+}
+
+TEST(test_stop_near_a_limit_does_not_cross_it) {
+    for (int hold = 0; hold < 2; hold++) {
+        setup_limits();
+        rpm = 800;
+        assert(els_set_pitch(1.5f) && els_engage());       // 20 mm/s needs 2 mm to stop
+        while (slide_mm(AXIS_Z) > -29.0) tick();
+        if (hold) els_feed_hold(); else els_disengage();
+        run_ms(500);
+        assert(els_get_state() == (hold ? ELS_STATE_THREADING_HOLD : ELS_STATE_IDLE));
+        assert(slide_mm(AXIS_Z) >= -30.0 && slide_mm(AXIS_Z) < -29.9);
+    }
+}
+
+// The axis waits for a stopped spindle, whatever speed it had before
+TEST(test_stopping_at_rest_does_not_move) {
+    for (int hold = 0; hold < 2; hold++) for (int feed = 0; feed < 2; feed++) {
+        setup();
+        rpm = 800;
+        if (feed) assert(els_start_feed(1500, 1, -1));
+        else      assert(els_set_pitch(1.5f) && els_engage());
+        run_ms(1200);
+        rpm = 0;
+        run_ms(100);
+        int32_t p = sim[AXIS_Z].pos;
+        if (hold) els_feed_hold(); else els_disengage();
+        assert(hold || els_get_state() == ELS_STATE_IDLE);
+        run_ms(100);
+        assert(sim[AXIS_Z].pos == p);
+    }
+}
+
+TEST(test_commands_while_slowing_down) {
+    // A feed resumes once it has stopped
+    setup();
+    rpm = 800;
+    assert(els_start_feed(1500, 1, -1));
+    run_ms(1000);
+    els_feed_hold();
+    run_ms(20);
+    els_resume();
+    assert(els_get_state() == ELS_STATE_FEED_HOLD && els_fsm_resume_pending());
+    run_ms(100);
+    els_feed_hold();                                       // changed our mind
+    run_ms(500);
+    assert(els_get_state() == ELS_STATE_FEED_HOLD);
+    els_resume();
+    run_ms(1000);
+    assert(els_get_state() == ELS_STATE_FEED_ENGAGED);
+
+    // A hold can be turned into a release on the way
+    els_feed_hold();
+    run_ms(20);
+    int32_t p = sim[AXIS_Z].pos;
+    els_disengage();
+    run_until_idle();
+    assert(p - sim[AXIS_Z].pos > 200 && sim[AXIS_Z].steps_while_disabled == 0);
+}
+
 // ---- Following the spindle ----
 
 static int32_t index_cnt;      // spindle count at the index where the thread began
@@ -565,6 +703,7 @@ static void assert_pitch(double pitch) {
     double step = 1.0 / (double)config_get_all()->z_steps_per_mm;
     assert(fabs((els_get_left_hand() ? 1 : -1) * slide_mm(AXIS_Z) - turns * pitch) < 2.0 * step + 1e-4 * turns);
     els_disengage();
+    run_until_idle();
 }
 
 TEST(test_pitch_is_right_with_any_belt) {
@@ -745,7 +884,7 @@ TEST(test_engage_command) {
     run_ms(1000);
     assert(els_get_state() == ELS_STATE_THREADING_ENGAGED && sim[AXIS_Z].pos < 0);
     send("{\"cmd\":\"disengage\"}\n");
-    assert(els_get_state() == ELS_STATE_IDLE);
+    run_until_idle();
 }
 
 // Right-hand threads run toward the chuck (negative Z), left-hand ones away from it, also
@@ -925,9 +1064,11 @@ TEST(test_buttons) {
     els_button_feed_hold();
     assert(els_get_state() == ELS_STATE_FEED_HOLD);
     els_button_feed_hold();
+    run_ms(20);                                        // the last step has to finish
     assert(els_get_state() == ELS_STATE_FEED_ENGAGED);
     els_button_feed_hold();
     els_button_engage();                               // release from hold
+    run_ms(20);
     assert(els_get_state() == ELS_STATE_IDLE);
 
     els_jog_start(AXIS_Z, 1, 5000);
@@ -1027,6 +1168,11 @@ int main(void) {
     RUN(test_feed_hold_stops_indexing);
     RUN(test_thread_resumes_in_same_groove);
     RUN(test_resume_waits_for_a_stopped_spindle);
+    RUN(test_feed_and_thread_slow_down);
+    RUN(test_fast_hold_keeps_the_groove);
+    RUN(test_stop_near_a_limit_does_not_cross_it);
+    RUN(test_stopping_at_rest_does_not_move);
+    RUN(test_commands_while_slowing_down);
     RUN(test_thread_locks_on_at_any_speed);
     RUN(test_run_in_keeps_to_the_acceleration);
     RUN(test_passes_at_different_speeds_share_the_groove);
