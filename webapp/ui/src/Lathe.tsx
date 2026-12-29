@@ -8,7 +8,7 @@ import { block, shown } from "./cycles";
 import { BAR } from "./jaws";
 import { last, params, phase, samples } from "./link";
 import { inCycle, underPower } from "./machine";
-import { outlineOnce, PathLines } from "./Path";
+import { outlineOnce, PathLines, removal } from "./Path";
 import { feed, hand, job, pitch, reading, work } from "./store";
 import { lengthText } from "./units";
 
@@ -73,6 +73,7 @@ export function Lathe() {
   const long = cut ? cut.len : len;
   const tool = plan?.op.kind ?? (job.value === "thread" ? "thread" : "turn");
   const blade = plan && (plan.op.kind === "groove" || plan.op.kind === "part") ? plan.op : null;
+  const scale = `${k},${ox},${oy}`;
   const moving = underPower(phase.value) && phase.value !== "held";
   const trail = samples.value;
 
@@ -90,8 +91,9 @@ export function Lathe() {
           </defs>
 
           {plan
-            ? <polygon class="bar" points={outlineOnce(plan, len, block.value, `${k},${ox},${oy}`, X, Z)} fill="url(#bar)" />
+            ? <polygon class="bar" points={outlineOnce(plan, len, block.value, scale, X, Z)} fill="url(#bar)" />
             : <rect class="bar" x={Z(-len)} y={X(-r)} width={len * k} height={d * k} rx={0.6 * k} fill="url(#bar)" />}
+          {plan && <path class="removed" fill-rule="evenodd" d={removal(plan, len, block.value, scale, X, Z)} />}
           {threaded && (
             <g clip-path="url(#on-bar)" class="helix">
               {Array.from({ length: Math.ceil(long / turn) + 2 }, (_, i) => {

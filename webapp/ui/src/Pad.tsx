@@ -1,6 +1,7 @@
 // The number pad: every number is entered here, with a finger or with a keyboard.
 
 import { signal } from "@preact/signals";
+import type { ComponentChildren } from "preact";
 import { useEffect } from "preact/hooks";
 import { Sheet } from "./Sheet";
 
@@ -13,6 +14,7 @@ interface Ask {
   whole?: boolean;
   min?: number;
   max?: number;
+  picture?: ComponentChildren; // shows what the number is
   done: (value: number) => void;
 }
 
@@ -65,8 +67,8 @@ export function NumberPad() {
     return () => window.removeEventListener("keydown", onKey);
   });
   if (!a) return null;
-  return (
-    <Sheet title={a.title} close={close}>
+  const pad = (
+    <>
       <output class="pad-value" data-empty={!typed.value}>
         {(typed.value || a.now || "0").replace("-", "\u2212")}{a.unit && <small>{a.unit}</small>}
       </output>
@@ -79,6 +81,11 @@ export function NumberPad() {
         <button class="key pad-back" onClick={() => hit("back")}>Delete</button>
         <button class="key key-main pad-enter" disabled={wrong !== null} onClick={enter}>Enter</button>
       </div>
+    </>
+  );
+  return (
+    <Sheet title={a.title} wide={!!a.picture} close={close}>
+      {a.picture ? <div class="pad-sheet"><div>{a.picture}</div><div>{pad}</div></div> : pad}
     </Sheet>
   );
 }

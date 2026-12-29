@@ -70,7 +70,7 @@ Spec: `docs/conversational-turning.md`. The UI plans the passes, the controller 
 - [x] `src/cycle.c/.h` — loads, checks and runs the blocks; states CYCLE_READY / RUN / WAIT / HOLD / STOP
 - [x] `src/protocol.c` — `cycle_*` commands, `alive`, `cyc` in the status
 - [x] `webapp/internal/serial/simcycle.go` — the same on the simulated lathe
-- [x] `webapp/ui/src/plan.ts`, `cutting.ts`, `cycles.ts`, `CycleView.tsx`, `Path.tsx` — planner, suggested values, state, screens, picture
+- [x] `webapp/ui/src/plan.ts`, `cutting.ts`, `cycles.ts`, `CycleView.tsx`, `Path.tsx`, `Drawing.tsx`, `dims.ts` — planner, suggested values, state, screens, picture, dimensioned drawing
 - [ ] On the machine (see `docs/integration-test-checklist.md`)
 
 ## Key Hardware Decisions

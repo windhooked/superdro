@@ -1,4 +1,5 @@
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
+import { dims } from "./dims";
 import type { Status } from "./machine";
 import { type Block, plan, type Operation } from "./plan";
 
@@ -137,6 +138,23 @@ describe("what the operator reads", () => {
       expect(c.shown.value!.problems).toEqual([]);
       expect(c.describe(c.op.value)).not.toContain("NaN");
     }
+  });
+  test("every dimension in a drawing belongs to a field, and says the same", () => {
+    for (const k of Object.keys(c.NAMES) as (keyof typeof c.NAMES)[]) {
+      c.choose(k);
+      const o = c.op.value, keys = dims(o).map((d) => d.key);
+      expect(new Set(keys).size).toBe(keys.length);
+      for (const key of keys) {
+        if (key !== "angle") expect(view.fieldsOf(k).map((f) => f.key)).toContain(key);
+        expect(view.dimText(o, key)).toMatch(/^(Ø )?\u2212?[\d.]+°?$/);
+      }
+    }
+    c.choose("turn");
+    expect(view.dimText(c.op.value, "d1")).toBe("Ø 24");
+    diameter.value = false;
+    expect(view.dimText(c.op.value, "d1")).toBe("R 12");
+    unit.value = "in"; diameter.value = true;
+    expect(view.dimText(c.op.value, "len")).toBe("1.5748");
   });
   test("inch sizes", () => {
     expect(view.inches("3/4-10")).toBe(0.75);

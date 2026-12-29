@@ -19,13 +19,30 @@ export function outline(plan: Plan, len: number, done: number, X: Scale, Z: Scal
   return [...top, ...bottom].join(" ");
 }
 
-let cache: { plan: Plan; key: string; points: string } | null = null;
+const cache = new Map<"now" | "end", { plan: Plan; key: string; points: string }>();
 
 /** The same, only worked out again when something changed. `scale` stands for X and Z. */
-export function outlineOnce(plan: Plan, len: number, done: number, scale: string, X: Scale, Z: Scale): string {
+export function outlineOnce(plan: Plan, len: number, done: number, scale: string, X: Scale, Z: Scale, slot: "now" | "end" = "now"): string {
   const key = `${len},${done},${scale}`;
-  if (cache?.plan !== plan || cache.key !== key) cache = { plan, key, points: outline(plan, len, done, X, Z) };
-  return cache.points;
+  let hit = cache.get(slot);
+  if (hit?.plan !== plan || hit.key !== key) cache.set(slot, (hit = { plan, key, points: outline(plan, len, done, X, Z) }));
+  return hit.points;
+}
+
+/** What is still to come off, between the workpiece now and as it will be: fill it "evenodd". */
+export function removal(plan: Plan, len: number, done: number, scale: string, X: Scale, Z: Scale): string {
+  if (!plan.blocks.length || done >= plan.blocks.length) return "";
+  const now = outlineOnce(plan, len, done, scale, X, Z), end = outlineOnce(plan, len, Infinity, scale, X, Z, "end");
+  return `${now === end ? "" : `M${now}ZM${end}Z`}${threadBand(plan, done, X, Z)}`;
+}
+
+/** The depth of a thread that has not been cut yet, on both sides or only the operator's. */
+export function threadBand(plan: Plan, done: number, X: Scale, Z: Scale, half = false): string {
+  const o = plan.op;
+  if (o.kind !== "thread" || !plan.blocks.length || plan.blocks.some((b, i) => b[0] === "t" && i < done)) return "";
+  const r = o.d0 / 2, from = Z(-o.len).toFixed(1), to = Z(0).toFixed(1);
+  const band = (a: number, b: number) => `M${from},${X(a).toFixed(1)}H${to}V${X(b).toFixed(1)}H${from}Z`;
+  return band(r - o.depth, r) + (half ? "" : band(-r, o.depth - r));
 }
 
 /** Every pass, with the one that is running now standing out. */

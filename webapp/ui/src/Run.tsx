@@ -2,7 +2,7 @@
 
 import { useState } from "preact/hooks";
 import { Actions, feedText, words } from "./Actions";
-import { CycleSetup, CycleSheets } from "./CycleView";
+import { CycleSetup, CycleSheets, KindPicker } from "./CycleView";
 import { Dialogs, homing, setPosition, threadSheet, workSheet, zero } from "./dialogs";
 import { JogKeys } from "./Jog";
 import { Lathe } from "./Lathe";
@@ -126,6 +126,7 @@ export function Run() {
           <button class="work" disabled={inCycle(p)} onClick={() => { workSheet.value = true; }}>Workpiece Ø {short(length(work.value.d, unit.value))} × {short(length(work.value.len, unit.value))} {unit.value}</button>
           <p class="rpm"><strong>{p === "offline" ? "\u2013" : Math.round(last.value?.rpm ?? 0)}</strong> rpm</p>
         </header>
+        {now === "cycle" && !inCycle(p) && <KindPicker />}
         <Lathe />
       </div>
       <footer>

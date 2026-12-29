@@ -78,9 +78,10 @@ The controller checks X itself on every press. If X moves inward by more than 0.
 ### 3.4 Screen
 
 - **Cycles** becomes a fourth job in the run view, next to Turn, Thread and Feed.
-- **Setup** shows operation cards, then one form with the lathe picture beside it. All numbers use the number pad and the unit on display.
+- **Setup:** the operation buttons, each with a small drawing, are on the view itself and at the top of the form. "Change the numbers" opens the form. All numbers use the number pad and the unit on display.
+- **Dimensions:** the drawing beside the form carries the dimensions of the operation. The number pad shows the same drawing, with the number being entered standing out. Numbers without a place in the drawing, such as speed and feed, have the pad alone.
 - **While running**, large text shows the operation, "Pass 3 of 4", what happens next, and the distance left. Hold and Stop are always visible.
-- **Picture:** the path is drawn to scale. Finished passes are removed from the drawn workpiece. This is the planned shape, not a measurement.
+- **Picture:** the path is drawn to scale, and what is still to come off is green. Finished passes are removed from the drawn workpiece. This is the planned shape, not a measurement.
 - X values are diameters or radii, following the readout. Depth of cut is always per side and labelled that way.
 
 ## 4. Architecture
