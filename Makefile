@@ -2,7 +2,7 @@
        deps deps-firmware deps-webapp deps-pico-sdk \
        firmware-test firmware-test-e2e firmware-build firmware-clean \
        android-test android-build android-clean \
-       webapp-build webapp-run webapp-run-sim webapp-clean \
+       webapp-test webapp-build webapp-run webapp-run-sim webapp-clean \
        container-firmware container-android
 
 PICO_SDK_DIR ?= $(HOME)/pico-sdk
@@ -56,7 +56,7 @@ deps-pico-sdk: ## Clone Pico SDK to ~/pico-sdk
 
 # ===== Combined =====
 
-test: firmware-test firmware-test-e2e android-test ## Run all tests (firmware + e2e + android)
+test: firmware-test firmware-test-e2e android-test webapp-test ## Run all tests (firmware + e2e + android + webapp)
 
 build: firmware-build android-build webapp-build ## Build all components
 
@@ -94,6 +94,9 @@ android-clean: ## Clean Android build artifacts
 	cd android && ./gradlew clean --no-daemon
 
 # ===== Webapp =====
+
+webapp-test: ## Run webapp unit tests
+	cd webapp && go test ./...
 
 webapp-build: ## Build Go webapp binary
 	cd webapp && go build -o superdro-web ./cmd/superdro-web/

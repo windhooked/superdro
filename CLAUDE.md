@@ -94,6 +94,7 @@ superdro/
 - Go + HTML/JS web app that replicates the Android DRO display in a browser
 - Connects to Pico W via USB serial, bridges to browser via WebSocket
 - Run: `cd webapp && go run ./cmd/superdro-web/ -sim` (simulated) or `go run ./cmd/superdro-web/` (auto-detect serial)
+- Listens on 127.0.0.1 only; `-addr 0.0.0.0:8080` opens it to the network, `-host NAME` allows a host name
 - Dark workshop theme matching Android app colors
 
 ## Build
@@ -106,6 +107,7 @@ superdro/
 
 - **Firmware unit tests**: `cd firmware/test && make test` (host-compiled with mocked Pico SDK)
 - **Android unit tests**: `cd android && ./gradlew test` (JUnit for Protocol + model logic)
+- **Webapp unit tests**: `make webapp-test`
 - **E2E tests**: `cd tests/e2e && make test` (simulated serial via pipes + Python validator)
 - **Integration tests**: `docs/integration-test-checklist.md` (requires hardware)
 - **CI**: GitHub Actions (`.github/workflows/ci.yml`) — firmware tests, cross-compile, Android tests + APK build

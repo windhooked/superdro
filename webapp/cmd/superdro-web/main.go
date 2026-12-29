@@ -4,13 +4,16 @@ import (
 	"context"
 	"flag"
 	"fmt"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"time"
 
+	"github.com/lunarforge/superdro-web/internal/access"
 	"github.com/lunarforge/superdro-web/internal/serial"
 	"github.com/lunarforge/superdro-web/internal/ws"
 	"go.uber.org/zap"
@@ -27,7 +30,8 @@ func run() error {
 	// CLI flags
 	port := flag.String("port", "", "Serial port path (default: auto-detect)")
 	baud := flag.Int("baud", 115200, "Serial baud rate")
-	addr := flag.String("addr", ":8080", "HTTP listen address")
+	addr := flag.String("addr", "127.0.0.1:8080", "HTTP listen address; 0.0.0.0:8080 lets other devices on the network control the machine")
+	hosts := flag.String("host", "", "Host names other devices may use for this computer, separated by commas (IP addresses always work)")
 	sim := flag.Bool("sim", false, "Simulated mode (no serial device needed)")
 	staticDir := flag.String("static", "", "Path to static files (default: auto-detect)")
 	logLevel := flag.String("log", "info", "Log level: debug, info, warn, error")
@@ -129,17 +133,24 @@ func run() error {
 	mux.Handle("/", http.FileServer(http.Dir(staticPath)))
 
 	server := &http.Server{
-		Addr:    *addr,
-		Handler: mux,
+		Handler: access.Guard(strings.Split(*hosts, ","), mux),
+	}
+	listener, err := net.Listen("tcp", *addr)
+	if err != nil {
+		return fmt.Errorf("web server: %w", err)
+	}
+	if !access.LocalOnly(listener.Addr()) {
+		logger.Warn("Any device on this network can control the machine. There is no password.",
+			zap.String("addr", listener.Addr().String()))
 	}
 
 	// Start HTTP server
 	go func() {
 		logger.Info("HTTP server starting",
-			zap.String("addr", *addr),
+			zap.String("addr", listener.Addr().String()),
 			zap.Bool("sim", *sim),
 		)
-		if err := server.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+		if err := server.Serve(listener); err != nil && err != http.ErrServerClosed {
 			logger.Error("HTTP server error", zap.Error(err))
 		}
 	}()

@@ -46,9 +46,7 @@ func NewHub(logger *zap.Logger) *Hub {
 		unregister: make(chan *client),
 		broadcast:  make(chan json.RawMessage, 256),
 		commandCh:  make(chan json.RawMessage, 32),
-		upgrader: websocket.Upgrader{
-			CheckOrigin: func(r *http.Request) bool { return true },
-		},
+		upgrader:   websocket.Upgrader{}, // by default only for pages from this server
 	}
 }
 

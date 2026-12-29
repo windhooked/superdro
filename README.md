@@ -110,6 +110,8 @@ cd webapp && go run ./cmd/superdro-web/ -sim   # simulated spindle + encoders
 cd webapp && go run ./cmd/superdro-web/         # auto-detect USB serial port
 ```
 
+Open <http://localhost:8080>. Only this computer can connect, because whoever opens the page can move the machine. To use it from a tablet or another computer, add `-addr 0.0.0.0:8080` and open `http://<IP address of this computer>:8080`. There is no password, so only do this on a network you trust. To use a host name instead of the IP address, add `-host NAME`.
+
 ## Testing
 
 ```bash
