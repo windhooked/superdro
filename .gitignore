@@ -13,6 +13,17 @@ firmware/test/test_protocol
 firmware/test/test_encoder
 firmware/test/test_els
 firmware/test/test_stepper
+firmware/test/test_bresenham
+firmware/test/test_ramp
+firmware/test/test_ratio
+firmware/test/test_softlimit
+firmware/test/test_fsm
+firmware/test/test_multistart
+firmware/test/test_spindle
+firmware/test/test_status
+firmware/test/test_estop
+firmware/test/test_motion
+firmware/test/test_pulses
 tests/e2e/firmware_sim
 
 # Debug symbols
@@ -28,6 +39,7 @@ android/*.iml
 
 # Go webapp
 webapp/superdro-web
+webapp/ui/node_modules/
 
 # IDE
 .vscode/

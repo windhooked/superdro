@@ -46,7 +46,8 @@ typedef struct {
     uint32_t x_max_step_rate;           // default: 200000
     uint32_t c_max_step_rate;           // default: 10000 (VFD opto limit)
 
-    // ELS — per-axis soft limits (in steps; INT32_MIN/MAX = disabled)
+    // Unused: limits come from {z,x}_travel_{min,max}_mm (see travel.h). Kept so that
+    // configurations already saved in flash still match this layout.
     int32_t  z_soft_min_steps;
     int32_t  z_soft_max_steps;
     int32_t  x_soft_min_steps;
@@ -56,7 +57,8 @@ typedef struct {
     uint32_t z_backlog_threshold;       // default: 16
     uint32_t x_backlog_threshold;       // default: 16
 
-    // ELS — ramp parameters (PIO cycles at 125 MHz)
+    // ELS — indexing ramp (PIO cycles at 125 MHz). The z_/x_ramp fields are unused, but
+    // kept for the flash layout: Z and X use z_accel_mm_s2 and z_max_speed_mm_s.
     uint32_t z_ramp_min_delay;          // derived from z_max_step_rate at recalculate
     uint32_t z_ramp_max_delay;          // default: 125000 (~1 step/ms)
     uint32_t z_ramp_delta;              // default: 500 (delay change per step)
@@ -70,7 +72,8 @@ typedef struct {
     float    c_steps_per_rev;           // default: 10000
     float    c_pulse_width_us;          // default: 5.0 µs (VFD opto min)
 
-    // ELS — thread table (precomputed GCD-reduced ratios)
+    // ELS — ratio of the thread being cut, in entry 0 (see els_arm_threading). The
+    // other entries are unused, kept for the flash layout.
     uint16_t thread_table_count;
     struct {
         float    pitch_mm;

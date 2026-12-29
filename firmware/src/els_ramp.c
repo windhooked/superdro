@@ -52,12 +52,6 @@ uint32_t __not_in_flash_func(els_ramp_step)(els_ramp_state_t *r) {
     return UINT32_MAX;
 }
 
-uint32_t __not_in_flash_func(els_ramp_floor)(const els_ramp_state_t *r,
-                                              uint32_t bresenham_delay) {
-    if (r->phase == RAMP_IDLE) return bresenham_delay;
-    return (bresenham_delay > r->current_delay) ? bresenham_delay : r->current_delay;
-}
-
 bool __not_in_flash_func(els_ramp_idle)(const els_ramp_state_t *r) {
     return r->phase == RAMP_IDLE;
 }

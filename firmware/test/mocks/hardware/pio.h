@@ -4,10 +4,12 @@
 #include <stdint.h>
 #include <stdbool.h>
 
-typedef struct pio_hw {} *PIO;
+typedef struct pio_hw { uint32_t rxf[4]; } *PIO;
 __attribute__((unused)) static struct pio_hw _pio0_hw, _pio1_hw;
 #define pio0 (&_pio0_hw)
 #define pio1 (&_pio1_hw)
+#define pio0_hw pio0
+#define pio1_hw pio1
 
 // PIO program structure
 typedef struct {
@@ -76,14 +78,17 @@ enum pio_src_dest { pio_x = 0, pio_y = 1, pio_osr = 2, pio_isr = 3 };
 static inline uint32_t pio_encode_set(enum pio_src_dest dest, uint value) {
     (void)dest; (void)value; return 0;
 }
+#define MOCK_INSTR_PULL 0x80a0u
 static inline uint32_t pio_encode_pull(bool if_empty, bool block) {
-    (void)if_empty; (void)block; return 0;
+    (void)if_empty; (void)block; return MOCK_INSTR_PULL;
 }
 static inline uint32_t pio_encode_mov(enum pio_src_dest dest, enum pio_src_dest src) {
     (void)dest; (void)src; return 0;
 }
+extern int _mock_tx_fifo_count[4];
 static inline void pio_sm_exec(PIO pio, uint sm, uint32_t instr) {
-    (void)pio; (void)sm; (void)instr;
+    (void)pio;
+    if (instr == MOCK_INSTR_PULL && _mock_tx_fifo_count[sm] > 0) _mock_tx_fifo_count[sm]--;
 }
 
 // TX FIFO mock (state defined in mock_flash.c)

@@ -112,6 +112,8 @@ Trapezoidal velocity profile, applied as a floor on step interval (`effective_de
 - **Never caps the Bresenham accumulator** — the accumulator remains the sole source of truth for position (§2.4).
 - **Monitors backlog instead.** If the queued-but-not-emitted step count exceeds the configured per-axis `ramp_backlog_threshold`, transition to `FAULT` and disengage. The threshold is the guardrail against "ramp release emits a burst" and against "axis physically cannot keep up with spindle rate."
 
+**As built (feed and threading):** the axis starts from standstill at a spindle that is already turning, so a floor alone cannot bring it into step. `follow.c` accelerates the axis at `z_accel_mm_s2`, overtakes the spindle to make up the steps it owes, then holds its speed. While it catches up the backlog may grow to twice v²/2a; once in step the threshold applies as above. A speed above 95% of `z_max_speed_mm_s` leaves no room to catch up and raises `RATE_EXCEEDED`.
+
 ### 2.6 Mode FSM
 
 States: `IDLE`, `THREADING_ARMED`, `THREADING_ENGAGED`, `FEED_ENGAGED`, `JOG`, `TAPER_ENGAGED`, `INDEXING`, `FAULT`.
@@ -119,7 +121,7 @@ States: `IDLE`, `THREADING_ARMED`, `THREADING_ENGAGED`, `FEED_ENGAGED`, `JOG`, `
 Transitions must be total and documented. `FAULT` is sticky and requires an explicit user reset via the JSON protocol.
 
 **Spindle reversal semantics (per state):**
-- `THREADING_ARMED`, `THREADING_ENGAGED`: reversal detected → **FAULT**. Operator must retract and re-arm. Matches clough42 v1.4 and prevents accidental recut on the return pass.
+- `THREADING_ARMED`, `THREADING_ENGAGED`: reversal detected → **FAULT**. A reversal is more than 1% of a turn backwards (at least 8 counts): less than that is vibration, during which the axis waits at the furthest point and keeps its phase. Operator must retract and re-arm. Matches clough42 v1.4 and prevents accidental recut on the return pass.
 - `FEED_ENGAGED`, `TAPER_ENGAGED`: reversal tracks — accumulators walk back, direction bits flip atomically per axis, no loss of phase. Intended for conventional turning passes.
 - `JOG`, `INDEXING`, `IDLE`, `FAULT`: spindle direction is not slaved; reversal is ignored (but index-pulse interval sanity check still runs in `INDEXING`).
 
@@ -137,7 +139,7 @@ Requirements:
 Ratios are stored as reduced rationals `(numerator, denominator)` of `int64`. Reduce to lowest terms (GCD) at configuration time. Validate that no single-pulse step emission exceeds the axis max rate.
 
 ### 2.9 Soft limits
-ELS enforces per-axis soft limits using the existing `config.c` axis min/max fields (extend the config schema if fields are missing). Before emitting a step that would cross an enforced limit, ELS raises `FAULT`. Limits are checked in the Core 0 hot path; the check must be branch-light and non-allocating. The DRO/UI layer may perform a pre-engage feasibility check (does starting position + planned travel fit?) but is not the enforcement boundary — ELS is.
+ELS enforces per-axis soft limits using the existing `config.c` axis min/max fields (extend the config schema if fields are missing). Before emitting a step that would cross an enforced limit, ELS raises `FAULT`. Limits are checked in the Core 0 hot path; the check must be branch-light and non-allocating. The DRO/UI layer may perform a pre-engage feasibility check (does starting position + planned travel fit?) but is not the enforcement boundary — ELS is. The limits are measured by the glass scale from a machine zero set after each power-up (`set_home`). A jog slows down and stops inside the limit instead of faulting.
 
 ---
 

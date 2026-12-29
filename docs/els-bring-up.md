@@ -38,11 +38,14 @@
 
 **Procedure:**
 1. Spin spindle at steady ~300 RPM for 60 seconds.
-2. Manually block/glitch the index signal for one revolution (unplug briefly).
+2. Arm a thread, then change the spindle speed up and down while it runs. Also arm right after starting the spindle.
+3. Manually block/glitch the index signal for one revolution (unplug briefly) while threading.
 
 **Pass criteria:**
 - During steady spin: `index_latched` cycles true/false once per revolution; no `ELS_FAULT_INDEX_LOST` triggered.
+- Speed changes and starting the spindle: no `ELS_FAULT_INDEX_LOST`.
 - On glitch: firmware transitions to `ELS_STATE_FAULT` with `fault = ELS_FAULT_INDEX_LOST` within 1–2 revolutions.
+- If it faults on every thread within a turn or two, check `spindle_ppr` against the encoder, then look for lost counts.
 - After `{"cmd":"reset_fault"}`, system returns to `ELS_STATE_IDLE` cleanly.
 
 ---
@@ -55,7 +58,7 @@ cd firmware/test
 make test
 ```
 
-**Pass criteria:** All 11 test suites exit 0:
+**Pass criteria:** All 15 test suites exit 0:
 - `test_bresenham`: zero drift at 50+ ratios over 1M edges
 - `test_ramp`: trapezoidal profile, idle after disengage
 - `test_ratio`: GCD reduction, invalid ratio rejection, PPR divisibility
@@ -70,6 +73,7 @@ make test
 **Setup:** Z stepper wired to GP8 (step), GP9 (dir), GP10 (enable). CL57T driver powered. LA channel on GP8 (step pulses).
 
 **Procedure:**
+0. Without a workpiece: jog Z with `dir` 1. It must move **away from** the chuck, and the Z reading must increase. If the motor goes the other way, reverse it at the driver; if the reading does, swap the A and B signals of the scale. Threads rely on this.
 1. Configure a 1.0 mm pitch thread: `{"cmd":"arm", "pitch":1.0, "starts":1, "start_index":0}`
 2. Rotate spindle exactly 10 revolutions by hand (count from index pulse).
 3. Measure Z travel with a dial indicator.
@@ -79,7 +83,7 @@ make test
 - LA shows no double-pulses or missed pulses on GP8.
 - `z_backlog` in status stays 0 during engagement.
 
-**Fail indicators:** Z travel ≠ 10.0 mm → check `z_steps_per_mm` config, ratio computation in `els_engine_axis_init`. Backlog climbs → FIFO drain rate issue.
+**Fail indicators:** Z travel ≠ 10.0 mm → check `z_leadscrew_pitch_mm`, `z_steps_per_rev`, `z_belt_ratio` (motor turns per leadscrew turn) and `spindle_ppr`; ratio computation in `els_engine_axis_init`. Backlog climbs → FIFO drain rate issue.
 
 ---
 
@@ -95,7 +99,23 @@ make test
 **Pass criteria:**
 - Mean step interval matches `60 / (RPM × steps_per_rev)` ±5%.
 - Standard deviation of step interval < 10% of mean (the ±10% variance requirement from PRD §0).
-- `z_backlog` stays 0 throughout.
+- `z_backlog` returns to 0 after the run-in and stays there.
+
+**Run-in:** the axis starts from standstill at the index pulse, so the first part of the pass is
+not in step with the spindle. Start the tool at least this far from the work: about
+3 × speed² / `z_accel_mm_s2`, where speed = pitch × RPM / 60. At the default 100 mm/s²:
+
+| Carriage speed | Example | Start clear of the work by |
+|---|---|---|
+| 5 mm/s | 1.5 mm at 200 RPM | 1 mm |
+| 7.5 mm/s | 1.5 mm at 300 RPM | 2 mm |
+| 12.5 mm/s | 1.5 mm at 500 RPM | 5 mm |
+| 20 mm/s | 1.5 mm at 800 RPM | 12 mm |
+
+The same applies when a held thread is resumed: withdraw the tool first. Keep the carriage
+speed below about three quarters of `z_max_speed_mm_s`; close to it, or above, the thread is
+refused with `rate_exceeded`. These figures are from simulation. Repeat this step at 200, 500
+and 800 RPM, and check the run-in with a scribe pass before cutting.
 
 **Reference calculation:** At 300 RPM, 1.0 mm pitch, 167 steps/mm, steps/rev = 167: step rate = 300/60 × 167 = 835 steps/sec, interval ≈ 1.20 ms. Spec: σ < 0.12 ms.
 
@@ -106,12 +126,15 @@ make test
 **Setup:** Same Z stepper. LA on GP8.
 
 **Procedure:**
-1. Send `{"cmd":"jog", "axis":0, "dir":1}` — Z jog forward.
-2. After 2 seconds, send `{"cmd":"jog_stop"}`.
-3. Observe LA capture of step-pulse train.
+1. Set a low speed first: `{"cmd":"config_set", "key":"z_max_speed_mm_s", "value":5}`.
+2. Send `{"cmd":"jog", "axis":0, "dir":1, "ms":2000}` — Z jogs forward and stops by itself after 2 seconds.
+3. Send it again, then `{"cmd":"jog_stop"}` before the 2 seconds are up. Repeat with `feed_hold`.
+4. Send it again and unplug the USB cable.
+5. Observe LA capture of step-pulse train.
 
 **Pass criteria:**
-- LA shows clear trapezoidal profile: accel ramp up, plateau, decel ramp down, full stop.
+- LA shows clear trapezoidal profile: accel ramp up, plateau, decel ramp down, full stop, in all four cases.
+- Plateau rate = `z_max_speed_mm_s` × `z_steps_per_mm`.
 - No step pulses after decel completes (motor holds torque silently).
 - Final `z_backlog` = 0.
 
@@ -152,13 +175,13 @@ make test
 **Setup:** Android app or webapp connected over USB.
 
 **Procedure:**
-1. Exercise each command from the UI: arm/engage/disengage, feed-hold/resume, jog, feed mode, reset-fault.
+1. Exercise each command from the UI: arm/engage/disengage, feed-hold/resume (threading and feed), jog, feed mode, reset-fault.
 2. Observe state transitions in status JSON stream.
 
 **Pass criteria:**
-- All 10 FSM states are reachable and correctly reported in `els_state` field.
+- All FSM states are reachable and correctly reported in `els_state` field.
 - Physical buttons (GP15 engage, GP16 feed-hold) produce identical transitions to JSON commands.
-- E-stop (GP14) from any engaged state → `ELS_FAULT_ESTOP` immediately; UI shows fault.
+- E-stop (GP14) from any state, including idle → `ELS_FAULT_ESTOP` immediately; UI shows fault.
 
 ---
 
@@ -167,7 +190,7 @@ make test
 **Setup:** X stepper wired to GP11 (step), GP12 (dir), GP13 (enable). External stepper driver powered.
 
 **Procedure:**
-1. Jog X axis: `{"cmd":"jog", "axis":1, "dir":1}`.
+1. Jog X axis: `{"cmd":"jog", "axis":1, "dir":1}`. The slide must move **away from** the centre and the X reading must increase; if not, correct it as for Z in Step 4. Power feed relies on this.
 2. Engage taper mode with Z:X ratio of 10:1 (0.1 mm taper per mm of Z travel).
 3. Cut a short taper pass; measure with digital calipers.
 
@@ -199,10 +222,14 @@ make test
 1. Engage threading at 1.0 mm pitch; spin spindle forward.
 2. Reverse spindle direction mid-pass.
 
-**Pass criteria:** State immediately → `ELS_FAULT_REVERSAL`. Z stops cleanly. No spurious steps.
+**Pass criteria:** State → `ELS_FAULT_REVERSAL` within 1% of a turn (3.6°). Z stops cleanly and never steps back.
+
+3. Arm again with the spindle stopped, then tap and rock the chuck by about 1°. Do the same with the spindle stopped in mid thread.
+
+**Pass criteria:** No fault and no Z movement. The thread carries on when the spindle turns forward.
 
 **Procedure B (feed mode tracks reversal):**
-1. Engage feed mode on Z axis; spin forward 5 revolutions, then reverse 5.
+1. Engage feed mode on Z axis: `{"cmd":"feed", "um_rev":100, "axes":1}`. Spin forward 5 revolutions: Z moves 0.5 mm toward the chuck. Then reverse 5.
 2. Measure net Z travel.
 
 **Pass criteria:** Net Z travel ≈ 0 mm (spindle walked back, axis tracked it). `z_pos_steps` ≈ 0 at end. No FAULT.
@@ -211,13 +238,26 @@ make test
 
 ## Step 13 — Soft-limit enforcement
 
-**Setup:** Configure `z_soft_max_steps = 500` (≈ 3 mm at 167 steps/mm) via serial config.
+Limits are `z_travel_min_mm`/`z_travel_max_mm` (and the X pair, as slide movement, not
+diameter), measured by the glass scale from machine zero. The scale is incremental, so
+machine zero has to be set after every power-up. Until then **there are no limits**, and
+Z and X jogs are held to 5 mm/s. Zero and preset do not affect machine zero.
+
+**Setup:** Keep the carriage well clear of both ends and the half-nut closed. Send
+`{"cmd":"set_home", "axis":"z", "pos":0}`, then set `z_travel_max_mm` to 3 and
+`z_travel_min_mm` to -10 with `config_set`. Check that status shows `z_mach` near 0.
 
 **Procedure:**
-1. Engage threading; rotate spindle past the limit.
+1. Move the carriage by hand and check that `z_mach` follows, with the same sign as a jog with `dir` 1.
+2. Jog toward each limit with a long `ms`, first at low speed, then at full speed.
+3. At the limit, jog further out, then back in.
+4. Return to 0. Engage threading; rotate spindle past the limit.
+5. With the Z scale unplugged, home again and jog.
 
 **Pass criteria:**
-- State → `ELS_FAULT_SOFT_LIMIT` before the 501st step is emitted.
+- Jogs slow down and stop just inside the limit without a fault. Further out is refused (`at travel limit`); back in works.
+- Threading: state → `ELS_FAULT_SOFT_LIMIT` before the limit is crossed.
+- Unplugged scale: `ELS_FAULT_SCALE_MISMATCH` after about 2 mm.
 - Z actual travel (measured) does not exceed 3.0 mm ±0.1 mm.
 - No steps emitted after fault.
 
@@ -240,4 +280,4 @@ Each item maps to a test case in §3 of [`superdroElsPrd.md`](superdroElsPrd.md)
 | §3.9 | Core 0 hot functions in SRAM | `nm firmware.elf \| grep -E "els_|spindle_|stepper_" \| grep -v " T "` shows no flash-resident hot symbols |
 | §3.10 | Ramp release after long gate | `ELS_FAULT_BACKLOG` fires; no burst |
 | §3.11 | PPR % N ≠ 0 | `ELS_FAULT_MULTISTART_PPR` on arm |
-| §3.12 | Soft-limit violation | `ELS_FAULT_SOFT_LIMIT`; no over-emission |
+| §3.12 | Soft-limit violation | Feed/thread: `ELS_FAULT_SOFT_LIMIT`, no over-emission. Jog: stops inside the limit |

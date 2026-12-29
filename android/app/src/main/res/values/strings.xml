@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="webview_too_old">SuperDRO needs a newer Android System WebView.\n\nThis tablet has version %1$s. Update it to version %2$d or later in the Play Store.</string>
+</resources>

@@ -1,6 +1,4 @@
 // Unit tests for ratio math: GCD reduction, validation, multi-start PPR check.
-// Compile: gcc -Wall -std=c11 -I mocks -I ../src -o test_ratio \
-//          test_ratio.c ../src/els_engine.c ../src/config.c mock_flash.c -lm
 
 #include <assert.h>
 #include <stdio.h>
@@ -12,7 +10,7 @@
 #include "hardware/flash.h"
 
 // Stepper stubs
-bool stepper_push(stepper_axis_t axis, uint32_t d) { (void)axis;(void)d; return true; }
+bool stepper_push_period(stepper_axis_t axis, uint32_t d) { (void)axis;(void)d; return true; }
 void stepper_set_dir(stepper_axis_t axis, bool f)  { (void)axis;(void)f; }
 
 #include "pico/stdlib.h"

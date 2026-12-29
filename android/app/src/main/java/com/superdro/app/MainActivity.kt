@@ -1,89 +1,140 @@
 package com.superdro.app
 
+import android.annotation.SuppressLint
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.view.Gravity
+import android.view.WindowManager
+import android.webkit.JavascriptInterface
+import android.webkit.RenderProcessGoneDetail
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.TextView
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.setContent
-import androidx.activity.viewModels
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import com.superdro.app.ui.ConfigScreen
-import com.superdro.app.ui.DroScreen
-import com.superdro.app.ui.SuperDROTheme
-import com.superdro.app.viewmodel.DroViewModel
+import androidx.lifecycle.lifecycleScope
+import androidx.webkit.WebViewAssetLoader
+import androidx.webkit.WebViewCompat
+import com.superdro.app.serial.UsbSerialManager
+import kotlinx.coroutines.launch
 
+/**
+ * The tablet app: the USB link to the controller, and the web UI (webapp/ui) that is packed
+ * into the app. The page has no network access.
+ */
 class MainActivity : ComponentActivity() {
 
-    private val viewModel: DroViewModel by viewModels()
+    private companion object {
+        const val HOME = "https://${WebViewAssetLoader.DEFAULT_DOMAIN}/index.html"
+        const val FLUSH_MS = 50L
+    }
+
+    private val main = Handler(Looper.getMainLooper())
+    private lateinit var usb: UsbSerialManager
+    private var page: WebView? = null
+    private var pageReady = false
+
+    private val link = PageLink { line ->
+        main.post { if (pageReady) page?.evaluateJavascript(PageLink.script(line), null) }
+    }
+
+    private val flush = object : Runnable {
+        override fun run() {
+            link.flush()
+            main.postDelayed(this, FLUSH_MS)
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
-        viewModel.serialManager.register()
+        // The DRO must stay readable while machining
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
-        setContent {
-            SuperDROTheme {
-                MainContent(viewModel)
+        usb = UsbSerialManager(applicationContext)
+        usb.onDataReceived = link::onLine
+        usb.register()
+        lifecycleScope.launch { usb.connectionState.collect(link::onConnection) }
+
+        val version = WebViewCompat.getCurrentWebViewPackage(this)?.versionName
+        if (PageLink.tooOld(version)) {
+            setContentView(TextView(this).apply {
+                text = getString(R.string.webview_too_old, version, PageLink.MIN_WEBVIEW)
+                textSize = 22f
+                gravity = Gravity.CENTER
+                setPadding(64, 64, 64, 64)
+            })
+        } else {
+            page = createPage().also { setContentView(it); it.loadUrl(HOME) }
+        }
+    }
+
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun createPage() = WebView(this).apply {
+        val assets = WebViewAssetLoader.Builder()
+            .addPathHandler("/", WebViewAssetLoader.AssetsPathHandler(this@MainActivity))
+            .build()
+        settings.javaScriptEnabled = true
+        settings.domStorageEnabled = true   // tools, saved positions and the last job
+        settings.allowFileAccess = false
+        settings.allowContentAccess = false
+        settings.textZoom = 100
+        isVerticalScrollBarEnabled = false
+        setBackgroundColor(getColor(R.color.background))
+        addJavascriptInterface(Bridge(), "SuperDRONative")
+        webViewClient = object : WebViewClient() {
+            override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? =
+                assets.shouldInterceptRequest(request.url)
+
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest) = true
+
+            // Without this the whole app would close
+            override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                recreate()
+                return true
             }
         }
+    }
+
+    /** What the page can call. These run on a thread of the WebView. */
+    private inner class Bridge {
+        @JavascriptInterface
+        fun ready() {
+            main.post {
+                pageReady = true
+                link.onConnection(usb.connectionState.value)
+            }
+        }
+
+        @JavascriptInterface
+        fun connect() {
+            main.post { usb.connect(userInitiated = true) }
+        }
+
+        @JavascriptInterface
+        fun send(json: String) = usb.send(json)
     }
 
     override fun onResume() {
         super.onResume()
-        viewModel.connect()
+        page?.onResume()
+        usb.connect(userInitiated = false)
+        main.post(flush)
+    }
+
+    override fun onPause() {
+        main.removeCallbacks(flush)
+        page?.onPause()
+        super.onPause()
     }
 
     override fun onDestroy() {
-        viewModel.serialManager.unregister()
+        main.removeCallbacksAndMessages(null)
+        usb.unregister()
+        page?.destroy()
+        page = null
         super.onDestroy()
-    }
-}
-
-@Composable
-private fun MainContent(viewModel: DroViewModel) {
-    var currentTab by remember { mutableIntStateOf(0) }
-
-    Column(modifier = Modifier.fillMaxSize()) {
-        // Main content
-        Box(modifier = Modifier.weight(1f)) {
-            when (currentTab) {
-                0 -> DroScreen(viewModel)
-                1 -> ConfigScreen(viewModel)
-            }
-        }
-
-        // Bottom tab bar
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(Color(0xFF111111))
-                .padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            TabButton("DRO", currentTab == 0) { currentTab = 0 }
-            TabButton("CONFIG", currentTab == 1) { currentTab = 1 }
-        }
-    }
-}
-
-@Composable
-private fun RowScope.TabButton(label: String, selected: Boolean, onClick: () -> Unit) {
-    TextButton(
-        onClick = onClick,
-        modifier = Modifier.weight(1f),
-        colors = ButtonDefaults.textButtonColors(
-            containerColor = if (selected) Color(0xFF333333) else Color.Transparent
-        )
-    ) {
-        Text(
-            text = label,
-            color = if (selected) Color(0xFF00FF88) else Color(0xFF666666),
-            fontSize = 14.sp
-        )
     }
 }

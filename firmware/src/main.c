@@ -1,5 +1,6 @@
 #include <stdio.h>
 #include "pico/stdlib.h"
+#include "pico/stdio_usb.h"
 #include "pico/multicore.h"
 #include "pico/cyw43_arch.h"
 #include "config.h"
@@ -9,43 +10,26 @@
 #include "els.h"
 #include "protocol.h"
 #include "safety.h"
+#include "status.h"
 
 // Core 1 entry: USB protocol + housekeeping (~50 Hz)
 static void core1_main(void) {
     protocol_init();
+    bool was_connected = false;
 
     while (true) {
+        // Feed hold when the UI goes away. Never having had one is fine: the
+        // machine can be run from the physical buttons.
+        bool connected = stdio_usb_connected();
+        if (was_connected && !connected) els_feed_hold();
+        was_connected = connected;
+
         protocol_process_rx();
 
         const els_status_t *st = els_status_read();
         if (st) {
-            const machine_config_t *cfg = config_get_all();
-            status_snapshot_t snap = {
-                .rpm           = st->spindle_rpm,
-                .estop         = st->estop,
-                .pitch_mm      = els_get_pitch(),
-                // ELS Phase 2
-                .els_state     = st->state,
-                .els_fault     = st->fault,
-                .z_backlog     = st->z_backlog,
-                .x_backlog     = st->x_backlog,
-                .spindle_count = st->spindle_count,
-                .c_pos_steps   = st->c_pos_steps,
-                .index_latched = st->index_latched,
-            };
-
-            if (cfg->z_steps_per_mm > 0.0f)
-                snap.z_pos_mm = (float)st->z_pos_steps / cfg->z_steps_per_mm;
-            if (cfg->x_steps_per_mm > 0.0f)
-                snap.x_pos_mm = (float)st->x_pos_steps / cfg->x_steps_per_mm;
-
-            snap.state = (st->state == ELS_STATE_THREADING_ENGAGED) ? STATE_THREADING :
-                         (st->state == ELS_STATE_THREADING_HOLD)    ? STATE_FEED_HOLD  :
-                         (st->state == ELS_STATE_JOG)               ? STATE_JOGGING    :
-                         (st->state == ELS_STATE_FAULT)             ? STATE_ALARM      :
-                                                                       STATE_IDLE;
-            snap.feed_hold = (st->state == ELS_STATE_THREADING_HOLD);
-
+            status_snapshot_t snap;
+            status_build(&snap, st);
             protocol_send_status(&snap);
         }
 
@@ -70,7 +54,9 @@ int main(void) {
     els_init();       // FSM + engine + ramp
     safety_init();
 
-    multicore_launch_core1(core1_main);
+    // The default 2 KB stack is too small for the protocol's text buffers
+    static uint32_t core1_stack[8192 / sizeof(uint32_t)];
+    multicore_launch_core1_with_stack(core1_main, core1_stack, sizeof(core1_stack));
 
     // Core 0: hard real-time loop (free-running, no sleep)
     while (true) {
@@ -85,25 +71,13 @@ int main(void) {
         {
             static bool prev_engage = false;
             bool engage_now = button_engage_pressed();
-            if (engage_now && !prev_engage) {
-                els_state_t st = els_get_state();
-                if (st == ELS_STATE_IDLE && !safety_estop_active())
-                    els_engage();
-                else if (st == ELS_STATE_THREADING_ENGAGED ||
-                         st == ELS_STATE_FEED_ENGAGED      ||
-                         st == ELS_STATE_TAPER_ENGAGED)
-                    els_disengage();
-            }
+            if (engage_now && !prev_engage) els_button_engage();
             prev_engage = engage_now;
         }
         {
             static bool prev_fh = false;
             bool fh_now = button_feed_hold_pressed();
-            if (fh_now && !prev_fh) {
-                els_state_t st = els_get_state();
-                if (st == ELS_STATE_THREADING_ENGAGED) els_feed_hold();
-                else if (st == ELS_STATE_THREADING_HOLD) els_resume();
-            }
+            if (fh_now && !prev_fh) els_button_feed_hold();
             prev_fh = fh_now;
         }
 

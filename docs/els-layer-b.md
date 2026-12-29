@@ -23,6 +23,7 @@ firmware/src/
 ├── els_ramp.h/.c     NEW — trapezoidal velocity profile, per-axis
 ├── els_fsm.h/.c      NEW — mode FSM: 9 states, total transitions, button/JSON paths
 ├── els.h/.c          REWRITE — public shim: retains old API, routes to new engine/FSM
+├── status.h/.c       NEW — builds the UI status snapshot (scale positions + ELS state)
 ├── protocol.h/.c     extended — new JSON commands + status fields for ELS
 └── safety.h/.c       unchanged (FAULT propagated via existing safety_alarm path)
 
@@ -195,8 +196,9 @@ void spindle_index_latch_clear(void);
 // Updated by spindle_update. Core 0 only. __not_in_flash_func.
 int8_t spindle_direction(void);
 
-// True if the last observed inter-index interval deviated from the
-// running average by more than SPINDLE_INDEX_FAULT_PCT percent.
+// True if an index pulse came more than 1% of a turn away from where the first one
+// was, or none came for a turn and a half. Measured in encoder counts, so it does not
+// depend on speed. spindle_index_check_start() starts afresh.
 // Must be checked by els_fsm_step. Core 0 only. __not_in_flash_func.
 bool spindle_index_fault(void);
 
@@ -260,7 +262,8 @@ bool stepper_push(stepper_axis_t axis, uint32_t delay_cycles);
 // Core 0 only. __not_in_flash_func.
 uint stepper_fifo_free(stepper_axis_t axis);
 
-// Stop the axis: drain FIFO, restart SM. Motor de-energizes if enable is cleared separately.
+// Stop the axis: drop all waiting steps; a pulse in progress is completed. Motor
+// de-energizes if enable is cleared separately.
 // Core 0 only. __not_in_flash_func.
 void stepper_stop(stepper_axis_t axis);
 
@@ -301,7 +304,7 @@ typedef struct {
     int64_t  accumulator;
     int32_t  position;       // steps emitted since reset; feeds DRO
 
-    // Soft limits in steps (from config; set at arm time)
+    // Travel limits in steps from the start of the move (travel.c; set at arm time)
     int32_t  soft_min_steps;
     int32_t  soft_max_steps;
 
@@ -309,8 +312,8 @@ typedef struct {
     int32_t  backlog;
     int32_t  backlog_threshold; // from config; if exceeded, caller must FAULT
 
-    // Rate predictor: exponential moving average of step interval (PIO cycles)
-    uint32_t predicted_delay; // current best estimate; updated each spindle edge
+    int32_t  backlog_allowance; // extra while catching up with the spindle (follow.h)
+    float    steps_per_count;   // ratio_num / ratio_den, for speeds only
 
     // Axis identity (for stepper_push calls)
     stepper_axis_t axis;
@@ -328,19 +331,18 @@ bool els_engine_axis_init(els_axis_state_t *ax, stepper_axis_t axis,
 void els_engine_axis_reset(els_axis_state_t *ax);
 
 // Advance the Bresenham accumulator by `spindle_delta` counts.
-// For each overflow, increments backlog and updates predicted_delay.
+// For each overflow, increments backlog.
 // Does not push to FIFO — caller drains backlog via els_engine_axis_flush.
 // Returns false if soft_min or soft_max would be crossed (caller must FAULT).
 // Core 0. __not_in_flash_func.
-bool els_engine_axis_advance(els_axis_state_t *ax, int32_t spindle_delta,
-                             uint32_t spindle_rate_cppc);
+bool els_engine_axis_advance(els_axis_state_t *ax, int32_t spindle_delta);
 
 // Push up to `max_steps` steps from the backlog into the stepper FIFO.
-// Uses predicted_delay as the FIFO delay value (already ramp-floored by caller).
+// Each step lasts `period` clock cycles in total (from follow_next()).
 // Returns the number of steps pushed. Decrements backlog accordingly.
 // Returns -1 if soft limit would be crossed mid-flush (caller must FAULT).
 // Core 0. __not_in_flash_func.
-int32_t els_engine_axis_flush(els_axis_state_t *ax, uint32_t effective_delay,
+int32_t els_engine_axis_flush(els_axis_state_t *ax, uint32_t period,
                               int32_t max_steps);
 
 // True if backlog > backlog_threshold.
@@ -351,6 +353,8 @@ bool els_engine_axis_backlog_fault(const els_axis_state_t *ax);
 ```
 
 ### B.7.4 `els_ramp.h`
+
+Used for indexing only. Feed and threading use `follow.h`, jogging uses `jog_ramp.h`.
 
 ```c
 #ifndef ELS_RAMP_H
@@ -392,11 +396,6 @@ void els_ramp_disengage(els_ramp_state_t *r);
 // When phase == RAMP_IDLE, returns UINT32_MAX (no step should emit).
 // Core 0. __not_in_flash_func.
 uint32_t els_ramp_step(els_ramp_state_t *r);
-
-// The ramp floor: effective_delay = max(bresenham_delay, ramp_delay).
-// Callers use this to blend ramp with Bresenham in threading/feed modes.
-// Core 0. __not_in_flash_func.
-uint32_t els_ramp_floor(const els_ramp_state_t *r, uint32_t bresenham_delay);
 
 // True if the ramp has fully stopped (phase == RAMP_IDLE after a disengage).
 // Core 0. __not_in_flash_func.
@@ -450,14 +449,14 @@ typedef enum {
 typedef enum {
     CMD_NOP               = 0x00,
     CMD_ARM_THREADING     = 0x01,  // payload: index into thread table (uint8)
-    CMD_START_FEED        = 0x02,  // payload: feed rate (uint16 in µm/rev)
+    CMD_START_FEED        = 0x02,  // payload: feed_um_rev[23:8] | FEED_POSITIVE | axes[1:0]
     CMD_START_TAPER       = 0x03,  // payload: (none; ratios set separately)
-    CMD_JOG_START         = 0x04,  // payload: axis[7:4] | direction[3:0]
+    CMD_JOG_START         = 0x04,  // payload: duration_ms[23:8] | axis[7:4] | forward[0]
     CMD_JOG_STOP          = 0x05,
     CMD_INDEX_TO          = 0x06,  // payload: target angle (uint16, 0.1° units)
     CMD_DISARM            = 0x07,  // ARMED → IDLE
-    CMD_DISENGAGE         = 0x08,  // any ENGAGED → IDLE
-    CMD_FEED_HOLD         = 0x09,  // THREADING_ENGAGED → THREADING_HOLD
+    CMD_DISENGAGE         = 0x08,  // any ENGAGED → slows down, then IDLE
+    CMD_FEED_HOLD         = 0x09,  // Slows any motion down: threading/feed → hold, jog/index → stop, armed → IDLE
     CMD_RESUME            = 0x0A,  // THREADING_HOLD → THREADING_ENGAGED
     CMD_RESET_FAULT       = 0x0B,  // FAULT → IDLE (only allowed transition out of FAULT)
     CMD_SET_RATIO         = 0x0C,  // two-word command: [opcode] [num<<32|den — second word]
@@ -550,21 +549,24 @@ bool els_arm_threading(int64_t ratio_num, int64_t ratio_den,
 
 // Configure feed mode. feed_um_per_rev: µm per spindle revolution; axes: bitmask
 // of AXIS_Z (bit 0) and/or AXIS_X (bit 1). Returns false if invalid.
-bool els_start_feed(uint32_t feed_um_per_rev, uint8_t axes);
+// direction: -1 toward the chuck and the centre, +1 away from them.
+bool els_start_feed(uint32_t feed_um_per_rev, uint8_t axes, int8_t direction);
 
 // Configure taper mode (both Z and X ratios must be set).
 bool els_start_taper(int64_t z_ratio_num, int64_t z_ratio_den,
                      int64_t x_ratio_num, int64_t x_ratio_den);
 
-// Jog one axis. direction: +1 or -1. Returns false if already in a slaved mode.
-bool els_jog_start(stepper_axis_t axis, int8_t direction);
+// Jog one axis for up to duration_ms. direction: +1 or -1. Repeat the call to keep
+// moving; a jog that is not renewed ramps down and stops.
+bool els_jog_start(stepper_axis_t axis, int8_t direction, uint32_t duration_ms);
 void els_jog_stop(stepper_axis_t axis);
 
 // Index C-axis to absolute angle. angle_tenths: 0.1° units (0–3599).
 bool els_index_to(uint16_t angle_tenths);
 
 // Reset from FAULT state. Must be called explicitly by user; not automatic.
-void els_reset_fault(void);
+// Also clears the E-stop latch. Returns false while the E-stop is still pressed.
+bool els_reset_fault(void);
 
 // Publish current status snapshot (call from Core 0 after els_update).
 void els_status_publish(void);
@@ -585,7 +587,8 @@ uint32_t z_max_step_rate;  // default: 200000
 uint32_t x_max_step_rate;  // default: 200000
 uint32_t c_max_step_rate;  // default: 10000 (VFD opto limit)
 
-// Per-axis soft limits in steps (from mm via steps_per_mm at config time)
+// Unused, kept for the flash layout. Limits come from {z,x}_travel_{min,max}_mm and
+// are converted to steps at the start of each move (travel.c).
 int32_t z_soft_min_steps;  // default: INT32_MIN (disabled)
 int32_t z_soft_max_steps;  // default: INT32_MAX (disabled)
 int32_t x_soft_min_steps;
@@ -595,7 +598,7 @@ int32_t x_soft_max_steps;
 uint32_t z_backlog_threshold;  // default: 16
 uint32_t x_backlog_threshold;  // default: 16
 
-// Ramp parameters (PIO cycles)
+// Ramp parameters (PIO cycles). The z_/x_ fields are unused, kept for the flash layout
 uint32_t z_ramp_min_delay;   // at full speed; derived from z_max_step_rate
 uint32_t z_ramp_max_delay;   // at standstill; large number (~125000 = 1 step/ms)
 uint32_t z_ramp_delta;       // delay change per step during accel/decel
@@ -609,7 +612,8 @@ uint32_t c_ramp_delta;
 float    c_steps_per_rev;    // VFD steps for one spindle revolution
 float    c_pulse_width_us;   // minimum VFD pulse width: 5.0 µs
 
-// Thread table (first N entries; extend as needed)
+// Entry 0 carries the ratio of the thread being cut, worked out from the pitch, leadscrew,
+// belt and encoder settings at each arm. The rest is unused, kept for the flash layout.
 uint16_t thread_table_count;
 struct {
     float    pitch_mm;
@@ -713,8 +717,8 @@ For N-start pass k: `spindle_arm_start_offset(k × PPR / N)`. Validation (`PPR %
     - CMD_CANCEL or E-stop exits to IDLE/FAULT
 
   Index-pulse sanity (running in all INDEXING ticks):
-    - Expected interval: (last 4 inter-index periods averaged)
-    - If new interval deviates > ±10%: set ELS_FAULT_INDEX_LOST → FAULT
+    - Expected position: a whole number of turns, in encoder counts, from the first index
+    - If more than 1% of a turn off, or missing for 1.5 turns: ELS_FAULT_INDEX_LOST → FAULT
 ```
 
 ---
@@ -747,24 +751,30 @@ New JSON fields in status tx (`status_snapshot_t` equivalent):
   "els_fault": 0,
   "z_backlog": 0,
   "x_backlog": 0,
+  "z_pos_steps": 0,
+  "x_pos_steps": 0,
   "index_latched": false,
   "c_pos": 0
 }
 ```
 
-New JSON commands in rx parser:
+`pos.x` / `pos.z` are measured by the glass scales. `z_pos_steps` / `x_pos_steps` are the steps commanded by the ELS; they do not move the DRO.
+
+New JSON commands in rx parser. `dir` is `"rh"` or `"lh"`. With the spindle turning forward, a right-hand thread moves Z in the negative direction, toward the chuck. `set_pitch` and `engage` keep the last `dir` if it is left out; `arm` takes `"rh"`.
 
 | Command key | Payload fields | Maps to |
 |---|---|---|
-| `"arm"` | `pitch`, `starts`, `start_index` | `els_arm_threading` |
-| `"feed"` | `rate_um_rev`, `axes` | `els_start_feed` |
+| `"set_pitch"` | `pitch`, `dir` | `els_set_pitch` |
+| `"engage"` | `dir` | `els_engage` with the pitch last set |
+| `"arm"` | `pitch`, `dir`, `starts`, `start_index` | `els_arm_threading` |
+| `"feed"` | `um_rev`, `axes` (1 = Z, 2 = X, 3 = both; default 1), `dir` (-1 = toward the chuck and the centre, 1 = away; default -1) | `els_start_feed` |
 | `"taper"` | `z_num`, `z_den`, `x_num`, `x_den` | `els_start_taper` |
-| `"jog"` | `axis`, `dir` | `els_jog_start` |
+| `"jog"` | `axis`, `dir`, `ms` (default 250, max 5000) | `els_jog_start` |
 | `"jog_stop"` | `axis` | `els_jog_stop` |
 | `"index"` | `angle_tenths` | `els_index_to` |
-| `"disengage"` | — | `els_disengage` |
-| `"feed_hold"` | — | `els_feed_hold` |
-| `"resume"` | — | `els_resume` |
+| `"disengage"` | — | `els_disengage` (slows down within `z_accel_mm_s2`; the state changes to idle once at rest) |
+| `"feed_hold"` | — | `els_feed_hold` (slows down the same way) |
+| `"resume"` | — | `els_resume` (a thread waits for the spindle angle where the hold began) |
 | `"reset_fault"` | — | `els_reset_fault` |
 
 ---

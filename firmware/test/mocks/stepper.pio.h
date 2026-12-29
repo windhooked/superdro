@@ -20,10 +20,6 @@ static inline pio_sm_config stepper_program_get_default_config(uint offset) {
 #define STEPPER_PULSE_WIDTH_US  2.5f
 #define STEPPER_OVERHEAD_CYCLES 5
 
-static inline void stepper_program_init(PIO pio, uint sm, uint offset, uint step_pin) {
-    (void)pio; (void)sm; (void)offset; (void)step_pin;
-}
-
 // Working delay calculation using 133 MHz constant (matches real firmware)
 static inline uint32_t stepper_calc_delay(float steps_per_sec) {
     uint32_t sys_hz = 133000000;

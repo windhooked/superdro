@@ -1,8 +1,5 @@
 // Unit tests for els_fsm — state transitions, fault stickiness, FAULT reset.
 // These tests drive the FSM via els_fsm_event (synchronous, no inter-core FIFO).
-// Compile: gcc -Wall -std=c11 -I mocks -I ../src -o test_fsm \
-//          test_fsm.c ../src/els_fsm.c ../src/els_engine.c ../src/els_ramp.c \
-//          ../src/config.c mock_flash.c -lm
 
 #include <assert.h>
 #include <stdio.h>
@@ -30,6 +27,7 @@ int8_t   spindle_direction(void)     { return stub_dir; }
 bool     spindle_index_latched(void) { return stub_index; }
 void     spindle_index_latch_clear(void) { stub_index = false; }
 bool     spindle_index_fault(void)   { return stub_index_fault_flag; }
+void     spindle_index_check_start(void) {}
 void     spindle_arm_start_offset(uint32_t p) { (void)p; }
 float    spindle_read_rpm(void)      { return 300.0f; }
 void     spindle_init(void)          {}
@@ -39,14 +37,19 @@ bool stepper_push(stepper_axis_t a, uint32_t d) { (void)a;(void)d; return true; 
 void stepper_set_dir(stepper_axis_t a, bool f)  { (void)a;(void)f; }
 void stepper_enable(stepper_axis_t a, bool e)   { (void)a;(void)e; }
 void stepper_stop(stepper_axis_t a)             { (void)a; }
-uint stepper_fifo_free(stepper_axis_t a)        { (void)a; return 4; }
+static uint stub_queued = 0;   // emptied between FSM steps by the jog test
+uint stepper_fifo_free(stepper_axis_t a)        { (void)a; return 4 - stub_queued; }
+bool stepper_queue_empty(stepper_axis_t a)      { (void)a; return stub_queued == 0; }
+bool stepper_push_period(stepper_axis_t a, uint32_t p) { (void)a;(void)p; stub_queued++; return true; }
 
 // Safety stub
 bool safety_estop_active(void) { return false; }
+bool safety_alarm_clear(void)  { return true; }
 
 // Multicore stub
 bool multicore_fifo_rvalid(void) { return false; }
 uint32_t multicore_fifo_pop_blocking(void) { return 0; }
+void multicore_fifo_push_blocking(uint32_t d) { (void)d; }
 
 #define TEST(name) static void name(void)
 #define RUN(name)  do { printf("  " #name "..."); name(); printf(" OK\n"); } while(0)
@@ -111,7 +114,8 @@ TEST(test_feed_hold_transitions) {
     assert(els_fsm_get_state() == ELS_STATE_THREADING_HOLD);
 }
 
-// THREADING_HOLD → THREADING_ENGAGED on CMD_RESUME
+// THREADING_HOLD stays held after CMD_RESUME until the spindle comes round;
+// the re-entry itself is covered in test_motion.c
 TEST(test_resume_from_hold) {
     reset_fsm();
     els_fsm_event(CMD_ARM_THREADING, 0);
@@ -119,7 +123,13 @@ TEST(test_resume_from_hold) {
     els_fsm_step();
     els_fsm_event(CMD_FEED_HOLD, 0);
     els_fsm_event(CMD_RESUME, 0);
-    assert(els_fsm_get_state() == ELS_STATE_THREADING_ENGAGED);
+    els_fsm_step();
+    assert(els_fsm_get_state() == ELS_STATE_THREADING_HOLD);
+    assert(els_fsm_resume_pending());
+
+    // Holding again cancels the resume
+    els_fsm_event(CMD_FEED_HOLD, 0);
+    assert(!els_fsm_resume_pending());
 }
 
 // THREADING_ENGAGED → IDLE on CMD_DISENGAGE
@@ -174,13 +184,15 @@ TEST(test_bad_table_index_faults) {
 // IDLE → JOG, JOG → IDLE after stop
 TEST(test_jog_start_stop) {
     reset_fsm();
-    uint32_t payload = ((uint32_t)AXIS_Z << 4) | 1u;
+    uint32_t payload = (1000u << 8) | ((uint32_t)AXIS_Z << 4) | 1u;
     els_fsm_event(CMD_JOG_START, payload);
     assert(els_fsm_get_state() == ELS_STATE_JOG);
     els_fsm_event(CMD_JOG_STOP, 0);
     // Ramp must decelerate to IDLE; run steps until idle
     for (int i = 0; i < 10000; i++) {
         if (els_fsm_get_state() == ELS_STATE_IDLE) break;
+        stub_queued = 0;
+        _mock_time_us += 100;
         els_fsm_step();
     }
     assert(els_fsm_get_state() == ELS_STATE_IDLE);

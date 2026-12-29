@@ -1,4 +1,4 @@
-// Unit tests for encoder.c — encoder abstraction and RPM calculation
+// Unit tests for encoder.c — X/Z scale position, zero and preset
 // Compile with: gcc -I mocks -I ../src -o test_encoder test_encoder.c ../src/encoder.c ../src/config.c
 
 #include <assert.h>
@@ -32,104 +32,6 @@ TEST(test_init_no_crash) {
     reset_mocks();
     config_load();
     encoder_init();
-}
-
-TEST(test_spindle_zero_at_start) {
-    reset_mocks();
-    config_load();
-    encoder_init();
-    encoder_update();
-    assert(spindle_read_count() == 0);
-    ASSERT_FLOAT_EQ(spindle_read_rpm(), 0.0f, 0.01f);
-}
-
-TEST(test_spindle_count_forward) {
-    reset_mocks();
-    config_load();
-    encoder_init();
-
-    // Simulate quadrature transitions: 00 → 01 → 11 → 10 (forward)
-    mock_fifo_push(0, 0x01); // 00 → 01: +1
-    mock_fifo_push(0, 0x03); // 01 → 11: +1
-    mock_fifo_push(0, 0x02); // 11 → 10: +1
-    mock_fifo_push(0, 0x00); // 10 → 00: +1
-
-    encoder_update();
-    assert(spindle_read_count() == 4);
-}
-
-TEST(test_spindle_count_reverse) {
-    reset_mocks();
-    config_load();
-    encoder_init();
-
-    // Reverse: 00 → 10 → 11 → 01 → 00
-    mock_fifo_push(0, 0x02); // 00 → 10: -1
-    mock_fifo_push(0, 0x03); // 10 → 11: -1
-    mock_fifo_push(0, 0x01); // 11 → 01: -1
-    mock_fifo_push(0, 0x00); // 01 → 00: -1
-
-    encoder_update();
-    assert(spindle_read_count() == -4);
-}
-
-TEST(test_rpm_calculation) {
-    reset_mocks();
-    config_load();
-    encoder_init();
-
-    // At t=0, count = 0
-    mock_set_time_us(0);
-    encoder_update();
-
-    // Simulate 4000 counts in 50ms = 1 revolution in 50ms = 1200 RPM
-    // Push enough transitions to accumulate 4000 counts
-    // (We can't push 4000 FIFO entries, so we set the count directly)
-    s_counts[0] = 4000;
-    mock_set_time_us(50000); // 50ms later
-    encoder_update();
-
-    float rpm = spindle_read_rpm();
-    ASSERT_FLOAT_EQ(rpm, 1200.0f, 10.0f);
-}
-
-TEST(test_rpm_high_speed) {
-    reset_mocks();
-    config_load();
-    encoder_init();
-
-    mock_set_time_us(0);
-    encoder_update();
-
-    // 3500 RPM = 3500/60 = 58.33 rev/s
-    // In 50ms: 58.33 * 0.05 = 2.917 revolutions = 11,667 counts
-    s_counts[0] = 11667;
-    mock_set_time_us(50000);
-    encoder_update();
-
-    float rpm = spindle_read_rpm();
-    ASSERT_FLOAT_EQ(rpm, 3500.0f, 50.0f);
-}
-
-TEST(test_spindle_direction) {
-    reset_mocks();
-    config_load();
-    encoder_init();
-
-    mock_set_time_us(0);
-    encoder_update();
-
-    // Forward
-    s_counts[0] = 100;
-    mock_set_time_us(50000);
-    encoder_update();
-    assert(spindle_read_direction() == 1);
-
-    // Reverse
-    s_counts[0] = -50;
-    mock_set_time_us(100000);
-    encoder_update();
-    assert(spindle_read_direction() == -1);
 }
 
 TEST(test_x_axis_position) {
@@ -179,6 +81,21 @@ TEST(test_x_axis_preset) {
 
     axis_position_t pos = x_axis_read();
     ASSERT_FLOAT_EQ(pos.position_mm, 10.0f, 0.001f);
+}
+
+TEST(test_preset_rounds_to_nearest_count) {
+    reset_mocks();
+    config_load();
+    encoder_init();
+    encoder_update();
+
+    // Every 5 um step from -20 mm to +20 mm must land on its own count
+    for (int32_t n = -4000; n <= 4000; n++) {
+        x_axis_preset((float)n * 0.005f);
+        z_axis_preset((float)n * 0.005f);
+        assert(x_axis_read().raw_count == n);
+        assert(z_axis_read().raw_count == n);
+    }
 }
 
 TEST(test_x_axis_negative) {
@@ -257,15 +174,10 @@ TEST(test_z_axis_negative) {
 int main(void) {
     printf("Encoder tests:\n");
     RUN(test_init_no_crash);
-    RUN(test_spindle_zero_at_start);
-    RUN(test_spindle_count_forward);
-    RUN(test_spindle_count_reverse);
-    RUN(test_rpm_calculation);
-    RUN(test_rpm_high_speed);
-    RUN(test_spindle_direction);
     RUN(test_x_axis_position);
     RUN(test_x_axis_zero);
     RUN(test_x_axis_preset);
+    RUN(test_preset_rounds_to_nearest_count);
     RUN(test_x_axis_negative);
     RUN(test_z_axis_position);
     RUN(test_z_axis_zero);

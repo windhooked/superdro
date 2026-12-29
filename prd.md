@@ -394,6 +394,7 @@ States: `idle`, `jogging`, `threading`, `cycle`, `feed_hold`, `alarm`
 
 ```json
 {"cmd":"zero","axis":"x"}
+{"cmd":"set_home","axis":"z","pos":0}
 {"cmd":"preset","axis":"z","value":-50.0}
 {"cmd":"set_pitch","pitch":1.5,"dir":"rh"}
 {"cmd":"set_retract","mode":"spring"}

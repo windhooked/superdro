@@ -2,6 +2,6 @@
 <resources>
     <style name="Theme.SuperDRO" parent="android:Theme.Material.NoActionBar">
         <item name="android:windowFullscreen">true</item>
-        <item name="android:windowKeepScreenOn">true</item>
+        <item name="android:windowBackground">@color/background</item>
     </style>
 </resources>

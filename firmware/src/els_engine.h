@@ -11,7 +11,7 @@ typedef enum {
     AXIS_COUNT = 3,
 } stepper_axis_t;
 
-// Per-axis Bresenham + rate-predictor state.
+// Per-axis Bresenham state.
 typedef struct {
     int64_t  ratio_num;           // GCD-reduced (always > 0)
     int64_t  ratio_den;           // GCD-reduced (always > 0)
@@ -20,8 +20,9 @@ typedef struct {
     int32_t  soft_min_steps;      // FAULT if position goes below
     int32_t  soft_max_steps;      // FAULT if position goes above
     int32_t  backlog;             // steps due but not yet pushed (signed)
-    int32_t  backlog_threshold;   // |backlog| > threshold → FAULT
-    uint32_t predicted_delay;     // PIO cycles per step (updated on overflow)
+    int32_t  backlog_threshold;   // |backlog| > threshold + allowance → FAULT
+    int32_t  backlog_allowance;   // extra while catching up with the spindle (follow.h)
+    float    steps_per_count;     // ratio_num / ratio_den, for speeds only
     stepper_axis_t axis;
 } els_axis_state_t;
 
@@ -40,20 +41,18 @@ void els_engine_axis_reset(els_axis_state_t *ax);
 
 // Advance accumulator by spindle_delta × ratio_num.
 // Counts overflows into backlog (signed: + = forward steps, - = reverse).
-// Updates predicted_delay using rate_eps (spindle edges-per-second EMA).
-// Returns false if |backlog| > backlog_threshold after advance.
+// Returns false if els_engine_axis_backlog_fault() after advance.
 // Core 0. __not_in_flash_func.
-bool els_engine_axis_advance(els_axis_state_t *ax, int32_t spindle_delta,
-                             uint32_t rate_eps);
+bool els_engine_axis_advance(els_axis_state_t *ax, int32_t spindle_delta);
 
-// Push up to max_steps from backlog into the stepper FIFO using effective_delay.
+// Push up to max_steps from backlog into the stepper FIFO, each lasting `period` clock cycles.
 // Returns steps actually pushed (may be < max_steps if FIFO is full).
 // Returns -1 if a soft limit would be crossed (FAULT; no steps emitted beyond limit).
 // Core 0. __not_in_flash_func.
-int32_t els_engine_axis_flush(els_axis_state_t *ax, uint32_t effective_delay,
+int32_t els_engine_axis_flush(els_axis_state_t *ax, uint32_t period,
                               int32_t max_steps);
 
-// True if |backlog| > backlog_threshold.
+// True if |backlog| > backlog_threshold + backlog_allowance.
 // Core 0. __not_in_flash_func.
 bool els_engine_axis_backlog_fault(const els_axis_state_t *ax);
 

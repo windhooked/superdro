@@ -7,7 +7,6 @@
 #include "stepper.pio.h"
 
 #define STEPPER_PIO         pio1
-#define STEPPER_FIFO_DEPTH  4
 #define SYS_HZ              125000000u
 
 // C-axis VFD pulse width: 5 µs (opto input minimum, layer A §5)
@@ -30,8 +29,29 @@ static axis_hw_t g_axes[AXIS_COUNT] = {
 
 static uint s_offset = 0;
 
+// Set up one state machine and start it. The pulse width goes in through the TX FIFO, so
+// it has to be there before the state machine runs: later on it would count as a step.
+static void start_sm(const axis_hw_t *ax, float pulse_width_us) {
+    pio_gpio_init(STEPPER_PIO, ax->step_pin);
+    pio_sm_set_consecutive_pindirs(STEPPER_PIO, ax->sm, ax->step_pin, 1, true);
+
+    pio_sm_config c = stepper_program_get_default_config(s_offset);
+    sm_config_set_sideset_pins(&c, ax->step_pin);
+    sm_config_set_clkdiv(&c, 1.0f);              // full resolution
+    sm_config_set_out_shift(&c, true, false, 32);
+    pio_sm_init(STEPPER_PIO, ax->sm, s_offset, &c);
+
+    // The pulse lasts Y + 2 cycles
+    uint32_t pulse_cycles = (uint32_t)(pulse_width_us * (float)clock_get_hz(clk_sys) / 1e6f) - 2;
+    pio_sm_put_blocking(STEPPER_PIO, ax->sm, pulse_cycles);
+    pio_sm_exec(STEPPER_PIO, ax->sm, pio_encode_pull(false, true));
+    pio_sm_exec(STEPPER_PIO, ax->sm, pio_encode_mov(pio_y, pio_osr));
+
+    pio_sm_set_enabled(STEPPER_PIO, ax->sm, true);
+}
+
 static void init_axis(axis_hw_t *ax, float pulse_width_us) {
-    stepper_program_init(STEPPER_PIO, ax->sm, s_offset, ax->step_pin);
+    start_sm(ax, pulse_width_us);
 
     gpio_init(ax->dir_pin);
     gpio_set_dir(ax->dir_pin, GPIO_OUT);
@@ -44,14 +64,6 @@ static void init_axis(axis_hw_t *ax, float pulse_width_us) {
         gpio_set_dir((uint)ax->enable_pin, GPIO_OUT);
         gpio_put((uint)ax->enable_pin, true);  // HIGH = disabled (active-low)
     }
-
-    // Reload Y register for this axis's pulse width
-    uint32_t sys_hz = clock_get_hz(clk_sys);
-    uint32_t pulse_cycles = (uint32_t)(pulse_width_us * (float)sys_hz / 1e6f) - 2;
-
-    pio_sm_put_blocking(STEPPER_PIO, ax->sm, pulse_cycles);
-    pio_sm_exec(STEPPER_PIO, ax->sm, pio_encode_pull(false, true));
-    pio_sm_exec(STEPPER_PIO, ax->sm, pio_encode_mov(pio_y, pio_osr));
 }
 
 void stepper_init(void) {
@@ -88,26 +100,28 @@ bool __not_in_flash_func(stepper_push)(stepper_axis_t axis, uint32_t delay_cycle
     return true;
 }
 
+// Pulse (Y + 2 cycles) plus the remaining 3 cycles of the PIO loop
+#define STEP_FIXED_CYCLES(pulse_us) ((uint32_t)((pulse_us) * (SYS_HZ / 1000000u)) + 3u)
+
+bool __not_in_flash_func(stepper_push_period)(stepper_axis_t axis, uint32_t period_cycles) {
+    uint32_t fixed = (axis == AXIS_C) ? STEP_FIXED_CYCLES(C_PULSE_WIDTH_US)
+                                      : STEP_FIXED_CYCLES(STEPPER_PULSE_WIDTH_US);
+    return stepper_push(axis, period_cycles > fixed ? period_cycles - fixed : 0u);
+}
+
+bool __not_in_flash_func(stepper_queue_empty)(stepper_axis_t axis) {
+    return pio_sm_get_tx_fifo_level(STEPPER_PIO, g_axes[axis].sm) == 0;
+}
+
 unsigned int __not_in_flash_func(stepper_fifo_free)(stepper_axis_t axis) {
     return STEPPER_FIFO_DEPTH
         - pio_sm_get_tx_fifo_level(STEPPER_PIO, g_axes[axis].sm);
 }
 
 void __not_in_flash_func(stepper_stop)(stepper_axis_t axis) {
-    uint sm = g_axes[axis].sm;
-    pio_sm_set_enabled(STEPPER_PIO, sm, false);
-    pio_sm_clear_fifos(STEPPER_PIO, sm);
-    pio_sm_restart(STEPPER_PIO, sm);
-
-    // Reinit to reload Y (pulse width constant)
-    float pw = (axis == AXIS_C) ? C_PULSE_WIDTH_US : 2.5f;
-    uint32_t sys_hz = SYS_HZ;
-    uint32_t pulse_cycles = (uint32_t)(pw * (float)sys_hz / 1e6f) - 2;
-
-    stepper_program_init(STEPPER_PIO, sm, s_offset, g_axes[axis].step_pin);
-    pio_sm_put_blocking(STEPPER_PIO, sm, pulse_cycles);
-    pio_sm_exec(STEPPER_PIO, sm, pio_encode_pull(false, true));
-    pio_sm_exec(STEPPER_PIO, sm, pio_encode_mov(pio_y, pio_osr));
+    // The state machine stays as it is: it finishes the pulse it is making, if any, and
+    // then waits for the next step. Restarting it could cut a pulse short.
+    pio_sm_clear_fifos(STEPPER_PIO, g_axes[axis].sm);
 }
 
 uint32_t stepper_delay_for_rate(stepper_axis_t axis, uint32_t steps_per_sec) {

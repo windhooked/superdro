@@ -6,6 +6,10 @@
 
 extern int _mock_watchdog_fed;
 
+typedef struct { volatile uint32_t load; } watchdog_hw_t;
+extern watchdog_hw_t _mock_watchdog_hw;
+#define watchdog_hw (&_mock_watchdog_hw)
+
 static inline void watchdog_enable(uint32_t timeout_ms, bool pause_on_debug) {
     (void)timeout_ms; (void)pause_on_debug;
 }

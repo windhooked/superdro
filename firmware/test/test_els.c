@@ -1,11 +1,6 @@
 // Unit tests for els.c — ELS shim API (pitch validation, engage/disengage,
 // feed-hold/resume state transitions). Sync correctness is in test_bresenham
 // and test_fsm; hardware integration is in the bring-up doc.
-//
-// Compile: gcc -Wall -std=c11 -I mocks -I ../src -o test_els \
-//          test_els.c ../src/els.c ../src/stepper.c ../src/config.c \
-//          ../src/els_fsm.c ../src/els_engine.c ../src/els_ramp.c \
-//          mock_flash.c mock_spindle.c -lm
 
 #include <assert.h>
 #include <math.h>
@@ -17,6 +12,7 @@
 #include "config.h"
 #include "hardware/flash.h"
 #include "pico/stdlib.h"
+#include "hardware/pio.h"
 #include "pico/multicore.h"
 
 #define TEST(name) static void name(void)
@@ -160,15 +156,16 @@ TEST(test_bad_table_index_faults) {
 
 TEST(test_jog_start_stop) {
     reset_all();
-    uint32_t payload = ((uint32_t)AXIS_Z << 4) | 1u;
-    els_jog_start(AXIS_Z, true);
+    assert(els_jog_start(AXIS_Z, 1, 1000));
     assert(els_get_state() == ELS_STATE_JOG);
     els_jog_stop(AXIS_Z);
     // Ramp decelerates; run FSM steps until idle
-    for (int i = 0; i < 10000 && els_get_state() != ELS_IDLE; i++)
+    for (int i = 0; i < 10000 && els_get_state() != ELS_IDLE; i++) {
+        mock_tx_fifo_clear(0);
+        _mock_time_us += 100;
         els_fsm_step();
+    }
     assert(els_get_state() == ELS_IDLE);
-    (void)payload;
 }
 
 int main(void) {

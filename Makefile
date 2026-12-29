@@ -2,10 +2,27 @@
        deps deps-firmware deps-webapp deps-pico-sdk \
        firmware-test firmware-test-e2e firmware-build firmware-clean \
        android-test android-build android-clean \
-       webapp-build webapp-run webapp-run-sim webapp-clean \
+       ui-deps ui-test ui-build \
+       webapp-test webapp-build webapp-run webapp-run-sim webapp-clean \
        container-firmware container-android
 
 PICO_SDK_DIR ?= $(HOME)/pico-sdk
+
+# Fall back to the checkout made by `make deps-pico-sdk`
+ifndef PICO_SDK_PATH
+ifneq ($(wildcard $(PICO_SDK_DIR)/pico_sdk_init.cmake),)
+export PICO_SDK_PATH := $(PICO_SDK_DIR)
+endif
+endif
+
+# macOS: prefer the gcc-arm-embedded cask. Homebrew's arm-none-eabi-gcc formula
+# has no newlib, so it cannot link the firmware.
+ifndef PICO_TOOLCHAIN_PATH
+ARM_CASK := $(lastword $(sort $(wildcard /Applications/ArmGNUToolchain/*/arm-none-eabi)))
+ifneq ($(ARM_CASK),)
+export PICO_TOOLCHAIN_PATH := $(ARM_CASK)
+endif
+endif
 
 help: ## Show available targets
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | sort | \
@@ -40,7 +57,7 @@ deps-pico-sdk: ## Clone Pico SDK to ~/pico-sdk
 
 # ===== Combined =====
 
-test: firmware-test firmware-test-e2e android-test ## Run all tests (firmware + e2e + android)
+test: firmware-test firmware-test-e2e android-test webapp-test ui-test ## Run all tests (firmware + e2e + android + webapp + UI)
 
 build: firmware-build android-build webapp-build ## Build all components
 
@@ -77,7 +94,21 @@ android-build: ## Build Android debug APK
 android-clean: ## Clean Android build artifacts
 	cd android && ./gradlew clean --no-daemon
 
+# ===== UI (shared by the webapp and the Android app) =====
+
+ui-deps: ## Install the UI's packages (needs Bun)
+	cd webapp/ui && bun install --frozen-lockfile
+
+ui-test: ui-deps ## Run UI unit tests and type check
+	cd webapp/ui && bun test && bun run check
+
+ui-build: ui-deps ## Build the UI into webapp/static (checked in; run after changing webapp/ui)
+	cd webapp/ui && bun run build
+
 # ===== Webapp =====
+
+webapp-test: ## Run webapp unit tests
+	cd webapp && go test ./...
 
 webapp-build: ## Build Go webapp binary
 	cd webapp && go build -o superdro-web ./cmd/superdro-web/
