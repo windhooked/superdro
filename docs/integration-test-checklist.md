@@ -121,5 +121,6 @@ See `docs/els-bring-up.md` for the full step-by-step procedure. This section is 
 - [ ] Feed hold, disengage and unplugging USB each ramp a jog down to a stop
 
 ### Step 8 — E-stop
+- [ ] LA on the step pins GP8, GP11 and GP18: no pulse at power-up, and none after an alarm or the E-stop except one that is already in progress; no pulse shorter than 2.5 µs (5 µs on GP18)
 - [ ] Trigger E-stop during threading → state = FAULT, Z stops immediately
 - [ ] `CMD_RESET_FAULT` clears to IDLE

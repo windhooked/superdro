@@ -39,7 +39,7 @@ bool stepper_queue_empty(stepper_axis_t axis);
 // Core 0. __not_in_flash_func.
 unsigned int stepper_fifo_free(stepper_axis_t axis);
 
-// Stop axis: drain FIFO, restart SM. Motor holds torque.
+// Drop all waiting steps. A step pulse in progress is completed. Motor holds torque.
 // Core 0. __not_in_flash_func.
 void stepper_stop(stepper_axis_t axis);
 

@@ -89,19 +89,14 @@ static els_status_t *s_status_back  = &s_status_bufs[1];
 // ---- Helpers ----
 
 static void __not_in_flash_func(enter_fault)(els_fault_code_t code) {
-    bool was_idle = (s_state == ELS_STATE_IDLE);
     s_state = ELS_STATE_FAULT;
     s_fault = code;
     s_stop  = STOP_NONE;
     follow_start(&s_slave[AXIS_Z].speed);
     follow_start(&s_slave[AXIS_X].speed);
-    // Nothing is stepping in IDLE, and stepper_stop() re-initialises the PIO,
-    // which can put a pulse on the C-axis output (it has no enable line)
-    if (!was_idle) {
-        stepper_stop(AXIS_Z);
-        stepper_stop(AXIS_X);
-        stepper_stop(AXIS_C);
-    }
+    stepper_stop(AXIS_Z);
+    stepper_stop(AXIS_X);
+    stepper_stop(AXIS_C);
     stepper_enable(AXIS_Z, false);
     stepper_enable(AXIS_X, false);
 }

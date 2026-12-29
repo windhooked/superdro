@@ -11,7 +11,7 @@ FSM_SRCS = $(SRC_DIR)/els_fsm.c $(SRC_DIR)/jog_ramp.c $(SRC_DIR)/follow.c $(SRC_
 TESTS = test_config test_protocol test_encoder test_stepper test_els \
         test_bresenham test_ramp test_ratio test_softlimit test_fsm test_multistart \
         test_spindle test_status test_estop \
-        test_motion
+        test_motion test_pulses
 
 .PHONY: all clean test
 
@@ -32,6 +32,10 @@ test_protocol: test_protocol.c $(SRC_DIR)/protocol.c $(SRC_DIR)/els.c $(SRC_DIR)
 
 test_encoder: test_encoder.c $(SRC_DIR)/encoder.c $(SRC_DIR)/config.c $(MOCK_SRCS)
 	$(CC) $(CFLAGS) -o $@ $^ $(LDFLAGS)
+
+# Finds pio_sim/hardware/pio.h and the real program before the mocks
+test_pulses: test_pulses.c pio_sim/hardware/pio.h pio_sim/stepper.pio.h $(SRC_DIR)/stepper.c $(SRC_DIR)/config.c $(MOCK_SRCS)
+	$(CC) -Ipio_sim $(CFLAGS) -o $@ $(filter %.c,$^) $(LDFLAGS)
 
 test_stepper: test_stepper.c $(SRC_DIR)/stepper.c $(SRC_DIR)/config.c $(MOCK_SRCS)
 	$(CC) $(CFLAGS) -o $@ $^ $(LDFLAGS)

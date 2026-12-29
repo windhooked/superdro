@@ -262,7 +262,8 @@ bool stepper_push(stepper_axis_t axis, uint32_t delay_cycles);
 // Core 0 only. __not_in_flash_func.
 uint stepper_fifo_free(stepper_axis_t axis);
 
-// Stop the axis: drain FIFO, restart SM. Motor de-energizes if enable is cleared separately.
+// Stop the axis: drop all waiting steps; a pulse in progress is completed. Motor
+// de-energizes if enable is cleared separately.
 // Core 0 only. __not_in_flash_func.
 void stepper_stop(stepper_axis_t axis);
 

@@ -23,6 +23,7 @@ firmware/test/test_spindle
 firmware/test/test_status
 firmware/test/test_estop
 firmware/test/test_motion
+firmware/test/test_pulses
 tests/e2e/firmware_sim
 
 # Debug symbols
