@@ -19,7 +19,7 @@ export function words(): { title: string; detail: string } {
       if (!server.value) return { title: "No server", detail: "The SuperDRO program on the computer is not answering." };
       if (!cable.value) return { title: "No controller", detail: "Connect the controller's USB cable." };
       return { title: "No position", detail: "The controller has stopped reporting. The numbers are old." };
-    case "estop": return { title: "E-stop", detail: "Release the button, then reset the alarm." };
+    case "estop": return { title: "E-stop", detail: "Release the button, then reset the alarm. If it is released, check its wire." };
     case "fault": return { title: "Alarm", detail: faultText(s?.els_fault) };
     case "armed": return { title: "Armed", detail: "The slide starts at the next spindle index." };
     case "thread": return { title: "Threading", detail: threadText() };

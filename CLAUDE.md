@@ -71,7 +71,7 @@ superdro/
   - Short bench leads: connect Ua1+/Ua2+/Ua0+ directly via 1kΩ/2kΩ divider to GPIO (passive, no IC)
   - YL-128 VCC: 3.3V works for bench test (out of spec); 5V + dividers for production
 - Z-axis: Glass scale or magnetic encoder (quadrature on GP20/GP21) + CL57T closed-loop stepper (step/dir on GP8/GP9)
-- E-stop: GP14 (active low, HW pull-up)
+- E-stop: GP14, normally closed switch to ground, internal pull-up: high = pressed or broken wire. A second contact cuts the drives without firmware. On the bench without a switch, join GP14 to ground
 - Physical buttons: GP15 (engage), GP16 (feed hold), GP17 (cycle start)
 
 ## Firmware Conventions

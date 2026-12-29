@@ -6,7 +6,7 @@
 - [ ] USB-C/A cable connecting Pico W to tablet
 - [ ] Spindle encoder wired to GP2/GP3/GP4
 - [ ] X-axis scale wired to GP5/GP6
-- [ ] E-stop button wired to GP14 (NC, active low)
+- [ ] E-stop: one normally closed contact between GP14 and ground, the other in the drives' enable or power
 - [ ] Engage/feed hold/cycle start buttons on GP15/GP16/GP17
 
 ## Connection
@@ -52,6 +52,8 @@
 ## Safety
 - [ ] E-stop triggers ALARM state on tablet display, also when idle
 - [ ] RESET is refused while the E-stop is still pressed
+- [ ] Unplugging the wire at GP14 raises the same alarm, and RESET is refused until it is back
+- [ ] The E-stop stops the drives with the Pico unplugged
 - [ ] Turning the spindle does not trigger the E-stop
 - [ ] LED blinks fast during alarm, slow heartbeat normally
 - [ ] Releasing the E-stop and pressing RESET clears the alarm; no axis moves
@@ -73,7 +75,7 @@ See `docs/els-bring-up.md` for the full step-by-step procedure. This section is 
 - [ ] Spindle encoder on GP2/GP3 (quad) / GP4 (index), 1000+ PPR optical
 - [ ] LS 486C X-axis scale: Ua1+→GP5, Ua2+→GP6, Ua0+→GP7 via 1kΩ/2kΩ dividers
       (or YL-128 MAX490 modules × 3 for proper RS-422 receive; 3.3V VCC bench, 5V production)
-- [ ] E-stop wired to GP14 (active low)
+- [ ] E-stop wired as above (without a switch the controller stays in alarm; on the bench, join GP14 to ground)
 - [ ] Engage / feed-hold / cycle-start buttons on GP15 / GP16 / GP17
 - [ ] Logic analyser or oscilloscope available for step pulse verification
 
@@ -129,4 +131,6 @@ See `docs/els-bring-up.md` for the full step-by-step procedure. This section is 
 ### Step 8 — E-stop
 - [ ] LA on the step pins GP8, GP11 and GP18: no pulse at power-up, and none after an alarm or the E-stop except one that is already in progress; no pulse shorter than 2.5 µs (5 µs on GP18)
 - [ ] Trigger E-stop during threading → state = FAULT, Z stops immediately
+- [ ] Unplug the GP14 wire during a jog → the same
+- [ ] Motors and VFD running for 5 minutes: no false E-stop. If there is one, add 1 kΩ from GP14 to 3.3 V and 100 nF to ground at the Pico
 - [ ] `CMD_RESET_FAULT` clears to IDLE

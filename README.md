@@ -57,7 +57,7 @@ Raspberry Pi Pico W-based lathe controller combining DRO (digital readout), elec
 | GP8 | Z step (PIO 1, SM 0) |
 | GP9 | Z direction |
 | GP10 | Z enable |
-| GP14 | E-stop (active low, hardware pull-up) |
+| GP14 | E-stop: normally closed switch to ground (high = pressed or broken wire) |
 | GP15 | Engage / disengage |
 | GP16 | Feed hold |
 | GP17 | Cycle start |

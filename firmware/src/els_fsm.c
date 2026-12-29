@@ -552,7 +552,7 @@ static void __not_in_flash_func(process_command)(uint32_t word) {
         break;
 
     case CMD_RESET_FAULT:
-        // Refused while the E-stop is still pressed
+        // Refused while the E-stop is still pressed or disconnected
         if (s_state == ELS_STATE_FAULT && safety_alarm_clear()) {
             s_fault = ELS_FAULT_NONE;
             s_state = ELS_STATE_IDLE;

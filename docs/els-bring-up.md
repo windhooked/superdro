@@ -9,6 +9,7 @@
 - [ ] Host unit tests pass: `cd firmware/test && make test`
 - [ ] Firmware cross-compiles clean: `cd firmware/build && cmake .. -DPICO_BOARD=pico_w && make -j4`
 - [ ] Pico W flashed with new firmware
+- [ ] E-stop wired: normally closed switch between GP14 and ground. Without one the controller stays in alarm; on the bench, join GP14 to ground
 - [ ] USB serial terminal open at 115200 baud (e.g. `screen /dev/cu.usbmodem*`)
 
 ---

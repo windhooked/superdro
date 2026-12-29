@@ -487,7 +487,7 @@ static void handle_command(const char *json) {
         if (els_reset_fault()) {
             protocol_send_ack("reset_fault", true, NULL);
         } else {
-            protocol_send_ack("reset_fault", false, "E-stop still pressed");
+            protocol_send_ack("reset_fault", false, "E-stop still pressed, or its wire is loose");
         }
 
     } else {

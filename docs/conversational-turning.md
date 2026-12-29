@@ -283,11 +283,10 @@ After every move that ends at rest, the scale is compared with the step count. M
 
 ### 9.1 E-stop
 
-This must be done before any cycle runs on the machine.
+The firmware and the documents are done. The wiring and the test must be done before any cycle runs on the machine.
 
 - **Wiring:** a switch with two normally closed contacts. One cuts the motor drives' enable or power without any help from firmware. The other connects GP14 to ground.
-- **Firmware:** the internal pull-up stays. A high signal now means pressed or broken wire. Today a low signal means pressed, so both the check and the interrupt edge have to be reversed.
-- **Documents:** `prd.md`, `CLAUDE.md` and the bring-up guide must all say this.
+- **Firmware:** GP14 has a pull-up. A high signal means pressed or broken wire. Without a switch the controller stays in alarm; on the bench, join GP14 to ground.
 - **Test:** pressing the switch and unplugging its wire must each stop a moving axis and raise the alarm.
 
 ### 9.2 Checks before a cycle can start

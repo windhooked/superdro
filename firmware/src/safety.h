@@ -6,7 +6,7 @@
 // Initialize safety systems: E-stop input, watchdog, LED
 void safety_init(void);
 
-// Check E-stop state (true = E-stop active / triggered)
+// Check E-stop state (true = pressed or its wire is open, now or since the last clear)
 bool safety_estop_active(void);
 
 // Feed watchdog (call from Core 0 loop)
