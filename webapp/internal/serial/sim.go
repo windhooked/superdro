@@ -36,6 +36,8 @@ type simMachine struct {
 	x, z      simAxis
 	t         float64
 	rpm       float64
+	rpmSet    float64
+	cycle     simCycle
 	state     string // the controller's els_state
 	fault     string
 	pitch     float64
@@ -54,9 +56,9 @@ type simMachine struct {
 
 func newSimMachine() *simMachine {
 	return &simMachine{
-		x:     simAxis{pos: 14},
-		z:     simAxis{pos: 6},
-		rpm:   simRPM,
+		x:   simAxis{pos: 14},
+		z:   simAxis{pos: 6},
+		rpm: simRPM, rpmSet: simRPM,
 		state: "idle",
 		fault: "none",
 		config: map[string]float64{
@@ -150,8 +152,12 @@ func (s *simMachine) approach(a *simAxis, want, dt float64) {
 
 func (s *simMachine) step(dt float64) {
 	s.t += dt
-	s.rpm = simRPM + 4*math.Sin(s.t*0.7) + 2*math.Sin(s.t*2.3)
+	s.rpm = s.rpmSet + 4*math.Sin(s.t*0.7) + 2*math.Sin(s.t*2.3)
 
+	if inCycle(s.state) {
+		s.stepCycle(dt)
+		return
+	}
 	if s.state == "threading_armed" && s.t-s.armedAt >= simIndexWait {
 		s.state = "threading_engaged"
 	}
@@ -212,8 +218,10 @@ func (s *simMachine) machineState() string {
 	switch s.state {
 	case "threading_engaged":
 		return "threading"
-	case "threading_hold", "feed_hold":
+	case "threading_hold", "feed_hold", "cycle_hold":
 		return "feed_hold"
+	case "cycle_run", "cycle_wait", "cycle_stop":
+		return "cycle"
 	case "jog":
 		return "jogging"
 	case "fault":
@@ -233,7 +241,7 @@ func (s *simMachine) status() json.RawMessage {
 	if s.leftHand {
 		dir = "lh"
 	}
-	data, _ := json.Marshal(map[string]interface{}{
+	status := map[string]interface{}{
 		"pos":       map[string]float64{"x": round3(s.x.pos), "z": round3(s.z.pos)},
 		"rpm":       math.Round(s.rpm),
 		"state":     s.machineState(),
@@ -247,7 +255,13 @@ func (s *simMachine) status() json.RawMessage {
 		"x_mach":    mach(&s.x),
 		"z_mach":    mach(&s.z),
 		"estop":     false,
-	})
+	}
+	if inCycle(s.state) {
+		status["cyc"] = s.cycleStatus()
+	} else if s.cycle.doneID != 0 {
+		status["cyc_done"] = s.cycle.doneID
+	}
+	data, _ := json.Marshal(status)
 	return data
 }
 
@@ -275,6 +289,16 @@ type simCommand struct {
 	UmRev float64     `json:"um_rev"`
 	Axes  *int        `json:"axes"`
 	Ms    *float64    `json:"ms"`
+
+	// Turning cycles
+	ID    int             `json:"id"`
+	N     int             `json:"n"`
+	Box   []float64       `json:"box"`   // um
+	Stock []float64       `json:"stock"` // um
+	I     int             `json:"i"`
+	B     json.RawMessage `json:"b"`
+	RPM   []float64       `json:"rpm"`
+	On    int             `json:"on"`
 }
 
 // setHand takes the direction of a thread. It returns why not, or nothing.
@@ -297,6 +321,10 @@ func (s *simMachine) command(raw json.RawMessage) json.RawMessage {
 	if err := json.Unmarshal(raw, &c); err != nil || c.Cmd == "" {
 		return nil
 	}
+	if c.Cmd == "alive" {
+		s.cycle.alive = s.t
+		return nil
+	}
 	answer := map[string]interface{}{}
 	refused := s.carryOut(&c, answer)
 	answer["ack"], answer["ok"] = c.Cmd, refused == ""
@@ -308,6 +336,9 @@ func (s *simMachine) command(raw json.RawMessage) json.RawMessage {
 }
 
 func (s *simMachine) carryOut(c *simCommand, answer map[string]interface{}) string {
+	if why, handled := s.cycleCommand(c, answer); handled {
+		return why
+	}
 	switch c.Cmd {
 	case "zero", "preset":
 		a := s.axis(c.Axis)

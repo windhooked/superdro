@@ -148,7 +148,7 @@ static const char *check_blocks(float rpm_max, int32_t *block) {
         case BLOCK_RAPID_X:
             s_x_driven = true;
             if ((why = check_x(b->x))) return why;
-            if (b->x < x && z < sz) return "rapid move into the workpiece";
+            if (b->x < x && b->x < sx && z < sz) return "rapid move into the workpiece";
             x = b->x;
             break;
         case BLOCK_RAPID_Z:
@@ -208,6 +208,7 @@ static const char *check_blocks(float rpm_max, int32_t *block) {
         case BLOCK_DIAL:
         case BLOCK_CLEAR:
             by_hand = true;
+            if (b->type == BLOCK_DIAL) cuts = true;     // facing: the hand on the wheel cuts
             x = b->x;
             if (b->type == BLOCK_DIAL && (b->a < 5 || b->a > 200)) return "bad tolerance";
             if ((why = check_x(x))) return why;
@@ -423,7 +424,7 @@ static els_state_t __not_in_flash_func(start_or_continue)(els_state_t state) {
         start_run();
     } else if (state == ELS_STATE_CYCLE_WAIT) {
         const cycle_block_t *b = &s_blocks[s_index];
-        if (b->type == BLOCK_DIAL)  s_x_floor = b->x - X_SLIP_CUT;
+        if (b->type == BLOCK_DIAL)  s_x_floor = b->x - b->a - X_SLIP_CUT;
         if (b->type == BLOCK_CLEAR) s_x_floor = b->x - X_SLIP_CLEAR;
         if (b->type == BLOCK_DIAL)  mark_pass(s_index);
         if (b->type == BLOCK_WAIT)  mark_pass(s_index + 1);

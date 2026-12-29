@@ -557,6 +557,28 @@ TEST(test_nothing_changes_under_a_cycle) {
     assert(state() == ELS_STATE_IDLE && cycle_start() != NULL);
 }
 
+TEST(test_facing_by_hand) {
+    machine(false);
+    ready("", L("[\"k\",11000]", "[\"r\",\"z\",-500]", "[\"x\",0,200]", "[\"k\",11000]", "[\"r\",\"z\",2000]"));
+    cycle_start(); until(ELS_STATE_CYCLE_WAIT);
+    cycle_start(); until(ELS_STATE_CYCLE_WAIT);
+    NEAR(z_mm(), -0.5, 0.011);
+    dial(-0.15);
+    assert(cycle_start() == NULL);
+    until(ELS_STATE_CYCLE_WAIT);
+    dial(11);
+    assert(cycle_start() == NULL);
+    until(ELS_STATE_IDLE);
+    NEAR(z_mm(), 2.0, 0.011);
+}
+
+TEST(test_rapid_beside_the_workpiece) {
+    machine(true);
+    hand_mm[1] = 2.0; hand_mm[0] = -12.0; go(5);       // radius 14, 10 mm behind the end
+    ready("", L("[\"r\",\"x\",11000]", "[\"r\",\"z\",2000]", "[\"c\",9000,2000,200]"));
+    refused("", L("[\"r\",\"x\",9900]", "[\"c\",9000,-10000,200]"), 0, "into the workpiece");
+}
+
 TEST(test_check_refuses) {
     machine(true);
     refused("", L("[\"r\",\"x\",9000]", "[\"r\",\"z\",-5000]"), 1, "into the workpiece");
@@ -606,6 +628,8 @@ int main(void) {
     RUN(test_moved_since_the_check);
     RUN(test_alarm_ends_the_cycle);
     RUN(test_nothing_changes_under_a_cycle);
+    RUN(test_facing_by_hand);
+    RUN(test_rapid_beside_the_workpiece);
     RUN(test_check_refuses);
     printf("All cycle tests passed!\n\n");
     return 0;
