@@ -1,0 +1,232 @@
+# Board of the SuperDRO controller: 160 x 100 mm (Eurocard), parts on one side, two copper layers.
+# Encoders, E-stop and knob along the top edge, supply, drives and buttons along the bottom edge, USB of the Pico at the right.
+size: [160, 100]
+layers: 2
+thickness: 1.6
+min_hole: 0.3
+
+classes:
+  Default: {clearance: 0.2, track: 0.25, via: [0.6, 0.3]}
+  Supply: {nets: ["+24V", 24V_IN, 24V_FUSED, "+5V", SW, "+5V_OUT", 5V_TO_ESTOP, VSYS, "*_5V"], clearance: 0.25, track: 0.8, via: [0.8, 0.4]}
+  Rail: {nets: ["+3V3", GND, CHASSIS], track: 0.5, via: [0.8, 0.4]}
+
+zones:
+  - {net: GND, layers: [F.Cu, B.Cu], rect: [0.5, 0.5, 159.5, 99.5], tracks: true}
+
+place:
+  H1: {at: [5, 5]}
+  H2: {at: [155, 5]}
+  H3: {at: [5, 95]}
+  H4: {at: [155, 95]}
+  # top edge
+  J101: {at: [27, 8], rot: 180}
+  J201: {at: [61.5, 8], rot: 180}
+  J301: {at: [96, 8], rot: 180}
+  J3: {at: [122, 8], rot: 180}
+  J5: {at: [137.5, 8], rot: 180}
+  D15: {at: [131, 16.5]}       # surge protection between the E-stop and knob plugs
+  # bottom edge
+  J1: {at: [17, 90]}
+  J6: {at: [41, 92]}
+  J7: {at: [73, 92]}
+  J8: {at: [98.5, 92]}
+  D16: {at: [98.5, 83.5]}
+  J4: {at: [117, 92]}
+  # Pico, USB at the right edge
+  U2: {at: [133.2, 52], rot: 270}
+  # 24 V input and converter
+  F1: {at: [18, 77.5]}
+  C1: {at: [13, 57]}
+  U1: {at: [27, 53], rot: 90}
+  D3: {at: [28, 65]}
+  C2: {at: [23.5, 61.2]}
+  L1: {at: [43, 56]}
+  C3: {at: [57, 56]}
+  # drive outputs
+  U3: {at: [44, 74], rot: 270}
+  U4: {at: [76, 74], rot: 270}
+  U101: {at: [35, 35], rot: 270}
+  U201: {at: [69.5, 35], rot: 270}
+  U301: {at: [104, 35], rot: 270}
+  # line end: resistor and solder bridge between the wires of each pair
+  R107: {at: [34.4, 21.6], rot: 270}
+  JP101: {at: [31.5, 21.6], rot: 180}
+  R108: {at: [27.4, 21.6], rot: 270}
+  JP102: {at: [24.5, 21.6], rot: 180}
+  R109: {at: [20.4, 21.6], rot: 270}
+  JP103: {at: [17.5, 21.6], rot: 180}
+  R101: {at: [36.5, 26.4]}
+  R102: {at: [32.5, 26.4]}
+  R103: {at: [33.5, 41]}
+  R207: {at: [68.9, 21.6], rot: 270}
+  JP201: {at: [66, 21.6], rot: 180}
+  R208: {at: [61.9, 21.6], rot: 270}
+  JP202: {at: [59, 21.6], rot: 180}
+  R209: {at: [54.9, 21.6], rot: 270}
+  JP203: {at: [52, 21.6], rot: 180}
+  R201: {at: [71, 26.4]}
+  R202: {at: [67, 26.4]}
+  R203: {at: [68, 41]}
+  R307: {at: [103.4, 21.6], rot: 270}
+  JP301: {at: [100.5, 21.6], rot: 180}
+  R308: {at: [96.4, 21.6], rot: 270}
+  JP302: {at: [93.5, 21.6], rot: 180}
+  R309: {at: [89.4, 21.6], rot: 270}
+  JP303: {at: [86.5, 21.6], rot: 180}
+  R301: {at: [105.5, 26.4]}
+  R302: {at: [101.5, 26.4]}
+  R303: {at: [102.5, 41]}
+  # receivers: decoupling, bias resistors and VREF capacitor at their pins
+  C103: {at: [39.5, 41]}
+  R104: {at: [39.8, 29.2]}
+  C104: {at: [35.6, 29.2]}
+  R105: {at: [31.4, 29.2]}
+  R106: {at: [27.8, 37.4], rot: 90}
+  C203: {at: [74.0, 41]}
+  R204: {at: [74.3, 29.2]}
+  C204: {at: [70.1, 29.2]}
+  R205: {at: [65.9, 29.2]}
+  R206: {at: [62.3, 37.4], rot: 90}
+  C303: {at: [111, 36.5], rot: 270}      # beside, not below: the Pico starts there
+  R304: {at: [108.8, 29.2]}
+  C304: {at: [104.6, 29.2]}
+  R305: {at: [100.4, 29.2]}
+  R306: {at: [96.8, 37.4], rot: 90}
+  R80: {at: [59.6, 72], rot: 270}
+  R90: {at: [91.6, 72], rot: 270}
+  C16: {at: [117, 21.3]}
+  C4: {at: [65, 56], rot: 270}
+  # supply lamps in a row
+  D5: {at: [132, 90]}
+  R1: {at: [132, 94]}
+  D6: {at: [138, 90]}
+  R2: {at: [138, 94]}
+  D7: {at: [144, 90]}
+  R3: {at: [144, 94]}
+
+areas:
+  - {name: spindle, rect: [10.5, 14.9, 43.5, 25], parts: [F101, C101, C102, D101, D102, D103], gap: 1.2}
+  - {name: xscale, rect: [45.0, 14.9, 78, 25], parts: [F201, C201, C202, D201, D202, D203], gap: 1.2}
+  - {name: zscale, rect: [79.5, 14.9, 112.5, 25], parts: [F301, C301, C302, D301, D302, D303], gap: 1.2}
+  - {name: shield, rect: [1.5, 10, 10, 30], parts: [R6, C8], gap: 1.2}
+  - {name: input24, rect: [2, 63, 24, 70.4], parts: [D1, D2], gap: 1.2}
+  - {name: estop, rect: [114, 14.9, 130.5, 39], parts: [R10, R11, R12, R13, C11, F2, D8, D9], gap: 1.2}
+  - {name: knob, rect: [131, 14.2, 150, 39], parts: [R20, R21, R22, C15], gap: 1.2}
+  - {name: buttons, rect: [107, 65, 127, 86.2], parts: [R14, R15, R16, R17, R18, R19, C12, C13, C14, D10], gap: 1.2}
+  - {name: zalarm, rect: [52, 65, 66.5, 86.2], parts: [U5, D13, R81, C22], gap: 1.2}
+  - {name: xalarm, rect: [84, 65, 98, 86.2], parts: [U6, D14, R91, C23], gap: 1.2}
+  - {name: zout, rect: [29, 65, 66, 84.9], parts: [C20, "R4?", "R5?", D11], gap: 1.2}
+  - {name: xout, rect: [62, 65, 106, 86.2], parts: [C21, "R6?", "R7?", D12], gap: 1.2}
+  - {name: level, rect: [68, 49, 90, 62], parts: [R4, R5, C6, C7], gap: 1.2}
+  - {name: reset, rect: [90, 45, 106, 63], parts: [SW1, J2], gap: 1.2}
+  - {name: picosupply, rect: [128, 64.5, 158, 72], parts: [D4, C5, C9, C10], gap: 1.2}
+  - {name: test, rect: [128, 74, 158, 83], parts: ["TP?"], gap: 1.2}
+
+near:
+  D1: F1.2
+  C5: U2.39
+  D4: U2.39
+  C9: U2.36
+  C10: U2.36
+  C20: U3.20
+  C21: U4.20
+  D11: J6.3
+  D12: J7.3
+  D10: J4.2
+  D8: J3.4
+  F2: J3.3
+  F101: J101.1
+  C101: J101.1
+  C102: J101.1
+  D101: J101.3
+  D102: J101.5
+  D103: J101.7
+  F201: J201.1
+  C201: J201.1
+  C202: J201.1
+  D201: J201.3
+  D202: J201.5
+  D203: J201.7
+  F301: J301.1
+  C301: J301.1
+  C302: J301.1
+  D301: J301.3
+  D302: J301.5
+  D303: J301.7
+
+texts:
+  - {text: "SuperDRO controller", at: [76, 47], size: 1.6}
+  - {text: "SPINDLE", at: [18, 11.1], size: 1.1}
+  - {text: "5V", at: [41, 12.7], size: 0.8}
+  - {text: "0V", at: [37.5, 12.7], size: 0.8}
+  - {text: "A+", at: [34, 12.7], size: 0.8}
+  - {text: "A-", at: [30.5, 12.7], size: 0.8}
+  - {text: "B+", at: [27, 12.7], size: 0.8}
+  - {text: "B-", at: [23.5, 12.7], size: 0.8}
+  - {text: "R+", at: [20, 12.7], size: 0.8}
+  - {text: "R-", at: [16.5, 12.7], size: 0.8}
+  - {text: "SH", at: [13, 12.7], size: 0.8}
+  - {text: "X SCALE", at: [52.5, 11.1], size: 1.1}
+  - {text: "5V", at: [75.5, 12.7], size: 0.8}
+  - {text: "0V", at: [72, 12.7], size: 0.8}
+  - {text: "A+", at: [68.5, 12.7], size: 0.8}
+  - {text: "A-", at: [65, 12.7], size: 0.8}
+  - {text: "B+", at: [61.5, 12.7], size: 0.8}
+  - {text: "B-", at: [58, 12.7], size: 0.8}
+  - {text: "R+", at: [54.5, 12.7], size: 0.8}
+  - {text: "R-", at: [51, 12.7], size: 0.8}
+  - {text: "SH", at: [47.5, 12.7], size: 0.8}
+  - {text: "Z SCALE", at: [87, 11.1], size: 1.1}
+  - {text: "5V", at: [110, 12.7], size: 0.8}
+  - {text: "0V", at: [106.5, 12.7], size: 0.8}
+  - {text: "A+", at: [103, 12.7], size: 0.8}
+  - {text: "A-", at: [99.5, 12.7], size: 0.8}
+  - {text: "B+", at: [96, 12.7], size: 0.8}
+  - {text: "B-", at: [92.5, 12.7], size: 0.8}
+  - {text: "R+", at: [89, 12.7], size: 0.8}
+  - {text: "R-", at: [85.5, 12.7], size: 0.8}
+  - {text: "SH", at: [82, 12.7], size: 0.8}
+  - {text: "E-STOP", at: [117, 11.1], size: 1.1}
+  - {text: "1A", at: [127.25, 12.7], size: 0.8}
+  - {text: "1B", at: [123.75, 12.7], size: 0.8}
+  - {text: "2A", at: [120.25, 12.7], size: 0.8}
+  - {text: "2B", at: [116.75, 12.7], size: 0.8}
+  - {text: "FEED %", at: [146, 11.1], size: 1.1}
+  - {text: "3V3", at: [141, 12.7], size: 0.8}
+  - {text: "WIP", at: [137.5, 12.7], size: 0.8}
+  - {text: "0V", at: [134, 12.7], size: 0.8}
+  - {text: "24 V DC", at: [22.5, 86.8], size: 1.1}
+  - {text: "+24", at: [14.46, 85.3], size: 0.8}
+  - {text: "0V", at: [19.54, 85.3], size: 0.8}
+  - {text: "Z DRIVE", at: [33, 89.1], size: 1.1}
+  - {text: "PUL+", at: [28.75, 87.5], size: 0.8}
+  - {text: "PUL-", at: [32.25, 87.5], size: 0.8}
+  - {text: "DIR+", at: [35.75, 87.5], size: 0.8}
+  - {text: "DIR-", at: [39.25, 87.5], size: 0.8}
+  - {text: "ENA+", at: [42.75, 87.5], size: 0.8}
+  - {text: "ENA-", at: [46.25, 87.5], size: 0.8}
+  - {text: "ALM+", at: [49.75, 87.5], size: 0.8}
+  - {text: "ALM-", at: [53.25, 87.5], size: 0.8}
+  - {text: "X DRIVE", at: [65, 89.1], size: 1.1}
+  - {text: "PUL+", at: [60.75, 87.5], size: 0.8}
+  - {text: "PUL-", at: [64.25, 87.5], size: 0.8}
+  - {text: "DIR+", at: [67.75, 87.5], size: 0.8}
+  - {text: "DIR-", at: [71.25, 87.5], size: 0.8}
+  - {text: "ENA+", at: [74.75, 87.5], size: 0.8}
+  - {text: "ENA-", at: [78.25, 87.5], size: 0.8}
+  - {text: "ALM+", at: [81.75, 87.5], size: 0.8}
+  - {text: "ALM-", at: [85.25, 87.5], size: 0.8}
+  - {text: "SPINDLE INV", at: [105, 89.1], size: 1.1}
+  - {text: "STP", at: [93.25, 87.5], size: 0.8}
+  - {text: "0V", at: [96.75, 87.5], size: 0.8}
+  - {text: "DIR", at: [100.25, 87.5], size: 0.8}
+  - {text: "0V", at: [103.75, 87.5], size: 0.8}
+  - {text: "BUTTONS", at: [123.5, 89.1], size: 1.1}
+  - {text: "ENG", at: [111.75, 87.5], size: 0.8}
+  - {text: "HLD", at: [115.25, 87.5], size: 0.8}
+  - {text: "STA", at: [118.75, 87.5], size: 0.8}
+  - {text: "0V", at: [122.25, 87.5], size: 0.8}
+  - {text: "TTL, open collector: leave the bridges open", at: [56, 43.6], size: 1.0}
+  - {text: "RS-422: close all 3", at: [21.5, 25.1], size: 0.9}
+  - {text: "RS-422: close all 3", at: [56, 25.1], size: 0.9}
+  - {text: "RS-422: close all 3", at: [90.5, 25.1], size: 0.9}
