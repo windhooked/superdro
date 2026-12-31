@@ -11,7 +11,7 @@ footprints:
   SMA: "Diode_SMD:D_SMA"
   SO16: "Package_SO:SOIC-16_3.9x9.9mm_P1.27mm"
   SO20: "Package_SO:SOIC-20W_7.5x12.8mm_P1.27mm"
-  DIP3: "Button_Switch_SMD:SW_DIP_SPSTx03_Slide_6.7x9.18mm_W8.61mm_P2.54mm_LowProfile"
+  BRIDGE: "Jumper:SolderJumper-2_P1.3mm_Open_RoundedPad1.0x1.5mm"
   TP: "TestPoint:TestPoint_Pad_D1.5mm"
   M3: "MountingHole:MountingHole_3.2mm_M3_Pad_Via"
   MC3: "Connector_Phoenix_MC:PhoenixContact_MC_1,5_3-G-3.5_1x03_P3.50mm_Horizontal"
@@ -72,7 +72,9 @@ components:
   D103: {symbol: "Power_Protection:SP0502BAHT", value: "SP0502BAHT", footprint: "SOT23"}
   # Spindle encoder receiver
   U101: {symbol: "Interface:AM26LV32xD", value: "AM26LV32", footprint: "SO16"}
-  SW101: {symbol: "Switch:SW_DIP_x03", value: "RS-422 = ON", footprint: "DIP3"}
+  JP101: {symbol: "Jumper:SolderJumper_2_Open", value: "RS-422: close", footprint: "BRIDGE"}
+  JP102: {symbol: "Jumper:SolderJumper_2_Open", value: "RS-422: close", footprint: "BRIDGE"}
+  JP103: {symbol: "Jumper:SolderJumper_2_Open", value: "RS-422: close", footprint: "BRIDGE"}
   R101: {symbol: "Device:R", value: "2k2", footprint: "R"}
   R104: {symbol: "Device:R", value: "2k2", footprint: "R"}
   R107: {symbol: "Device:R", value: "120", footprint: "R"}
@@ -83,6 +85,7 @@ components:
   R106: {symbol: "Device:R", value: "2k2", footprint: "R"}
   R109: {symbol: "Device:R", value: "120", footprint: "R"}
   C103: {symbol: "Device:C", value: "100n", footprint: "C"}
+  C104: {symbol: "Device:C", value: "100n", footprint: "C"}
   # X scale plug
   J201: {symbol: "Connector_Generic:Conn_01x09", value: "X SCALE", footprint: "MC9"}
   F201: {symbol: "Device:Polyfuse", value: "0.5 A hold", footprint: "FPTC"}
@@ -93,7 +96,9 @@ components:
   D203: {symbol: "Power_Protection:SP0502BAHT", value: "SP0502BAHT", footprint: "SOT23"}
   # X scale receiver
   U201: {symbol: "Interface:AM26LV32xD", value: "AM26LV32", footprint: "SO16"}
-  SW201: {symbol: "Switch:SW_DIP_x03", value: "RS-422 = ON", footprint: "DIP3"}
+  JP201: {symbol: "Jumper:SolderJumper_2_Open", value: "RS-422: close", footprint: "BRIDGE"}
+  JP202: {symbol: "Jumper:SolderJumper_2_Open", value: "RS-422: close", footprint: "BRIDGE"}
+  JP203: {symbol: "Jumper:SolderJumper_2_Open", value: "RS-422: close", footprint: "BRIDGE"}
   R201: {symbol: "Device:R", value: "2k2", footprint: "R"}
   R204: {symbol: "Device:R", value: "2k2", footprint: "R"}
   R207: {symbol: "Device:R", value: "120", footprint: "R"}
@@ -104,6 +109,7 @@ components:
   R206: {symbol: "Device:R", value: "2k2", footprint: "R"}
   R209: {symbol: "Device:R", value: "120", footprint: "R"}
   C203: {symbol: "Device:C", value: "100n", footprint: "C"}
+  C204: {symbol: "Device:C", value: "100n", footprint: "C"}
   # Z scale plug
   J301: {symbol: "Connector_Generic:Conn_01x09", value: "Z SCALE", footprint: "MC9"}
   F301: {symbol: "Device:Polyfuse", value: "0.5 A hold", footprint: "FPTC"}
@@ -114,7 +120,9 @@ components:
   D303: {symbol: "Power_Protection:SP0502BAHT", value: "SP0502BAHT", footprint: "SOT23"}
   # Z scale receiver
   U301: {symbol: "Interface:AM26LV32xD", value: "AM26LV32", footprint: "SO16"}
-  SW301: {symbol: "Switch:SW_DIP_x03", value: "RS-422 = ON", footprint: "DIP3"}
+  JP301: {symbol: "Jumper:SolderJumper_2_Open", value: "RS-422: close", footprint: "BRIDGE"}
+  JP302: {symbol: "Jumper:SolderJumper_2_Open", value: "RS-422: close", footprint: "BRIDGE"}
+  JP303: {symbol: "Jumper:SolderJumper_2_Open", value: "RS-422: close", footprint: "BRIDGE"}
   R301: {symbol: "Device:R", value: "2k2", footprint: "R"}
   R304: {symbol: "Device:R", value: "2k2", footprint: "R"}
   R307: {symbol: "Device:R", value: "120", footprint: "R"}
@@ -125,6 +133,7 @@ components:
   R306: {symbol: "Device:R", value: "2k2", footprint: "R"}
   R309: {symbol: "Device:R", value: "120", footprint: "R"}
   C303: {symbol: "Device:C", value: "100n", footprint: "C"}
+  C304: {symbol: "Device:C", value: "100n", footprint: "C"}
   # Pico W
   U2: {symbol: "MCU_Module:RaspberryPi_Pico_W", value: "Pico W on 2x 20-pin sockets", footprint: "Module:RaspberryPi_Pico_Common_THT"}
   C9: {symbol: "Device:C", value: "10u 25V", footprint: "C10"}
@@ -160,30 +169,32 @@ components:
   R21: {symbol: "Device:R", value: "100k", footprint: "R"}
   R22: {symbol: "Device:R", value: "1k", footprint: "R"}
   C15: {symbol: "Device:C", value: "100n", footprint: "C"}
-  # Protection of the operator lines
+  # Protection of the E-stop and knob lines, beside their plugs
+  D15: {symbol: "Power_Protection:ESDA6V1-5SC6", value: "ESDA6V1-5SC6", footprint: "Package_TO_SOT_SMD:SOT-23-6"}
+  # Protection of the buttons
   D10: {symbol: "Power_Protection:ESDA6V1-5SC6", value: "ESDA6V1-5SC6", footprint: "Package_TO_SOT_SMD:SOT-23-6"}
-  # Z drive and spindle inverter outputs
+  # Z drive and spindle inverter outputs. 10 ohm: the CL57T wants 4.5 V at some 10 mA
   U3: {symbol: "74xx:74AHCT541", value: "SN74LV541ATDW", footprint: "SO20"}
   C20: {symbol: "Device:C", value: "100n", footprint: "C"}
   R40: {symbol: "Device:R", value: "10k", footprint: "R"}
-  R50: {symbol: "Device:R", value: "47", footprint: "R"}
+  R50: {symbol: "Device:R", value: "10", footprint: "R"}
   R41: {symbol: "Device:R", value: "10k", footprint: "R"}
-  R51: {symbol: "Device:R", value: "47", footprint: "R"}
+  R51: {symbol: "Device:R", value: "10", footprint: "R"}
   R42: {symbol: "Device:R", value: "10k", footprint: "R"}
-  R52: {symbol: "Device:R", value: "47", footprint: "R"}
+  R52: {symbol: "Device:R", value: "10", footprint: "R"}
   R43: {symbol: "Device:R", value: "10k", footprint: "R"}
-  R53: {symbol: "Device:R", value: "47", footprint: "R"}
+  R53: {symbol: "Device:R", value: "10", footprint: "R"}
   R44: {symbol: "Device:R", value: "10k", footprint: "R"}
-  R54: {symbol: "Device:R", value: "47", footprint: "R"}
+  R54: {symbol: "Device:R", value: "10", footprint: "R"}
   # X drive outputs
   U4: {symbol: "74xx:74AHCT541", value: "SN74LV541ATDW", footprint: "SO20"}
   C21: {symbol: "Device:C", value: "100n", footprint: "C"}
   R60: {symbol: "Device:R", value: "10k", footprint: "R"}
-  R70: {symbol: "Device:R", value: "47", footprint: "R"}
+  R70: {symbol: "Device:R", value: "10", footprint: "R"}
   R61: {symbol: "Device:R", value: "10k", footprint: "R"}
-  R71: {symbol: "Device:R", value: "47", footprint: "R"}
+  R71: {symbol: "Device:R", value: "10", footprint: "R"}
   R62: {symbol: "Device:R", value: "10k", footprint: "R"}
-  R72: {symbol: "Device:R", value: "47", footprint: "R"}
+  R72: {symbol: "Device:R", value: "10", footprint: "R"}
   # Z drive plug
   J6: {symbol: "Connector_Generic:Conn_01x08", value: "Z DRIVE", footprint: "MC8"}
   D11: {symbol: "Power_Protection:ESDA6V1-5SC6", value: "ESDA6V1-5SC6", footprint: "Package_TO_SOT_SMD:SOT-23-6"}
@@ -192,6 +203,7 @@ components:
   D12: {symbol: "Power_Protection:ESDA6V1-5SC6", value: "ESDA6V1-5SC6", footprint: "Package_TO_SOT_SMD:SOT-23-6"}
   # Spindle inverter plug
   J8: {symbol: "Connector_Generic:Conn_01x04", value: "SPINDLE INVERTER", footprint: "MC4"}
+  D16: {symbol: "Power_Protection:SP0502BAHT", value: "SP0502BAHT", footprint: "SOT23"}
   # Z drive alarm
   U5: {symbol: "Isolator:TLP291", value: "TLP291", footprint: "Package_SO:SOIC-4_4.55x2.6mm_P1.27mm"}
   R80: {symbol: "Device:R", value: "4k7 0.25W", footprint: "Resistor_SMD:R_1206_3216Metric"}
@@ -207,7 +219,7 @@ components:
 
 nets:
   "24V_IN": [J1.1, F1.1]
-  "GND": [J1.2, D2.2, C1.2, C2.2, C3.2, C4.2, U1.3, U1.5, D3.2, C5.2, D5.1, D6.1, D7.1, R5.2, C6.2, C7.2, R6.2, C8.2, TP6.1, J101.2, C101.2, C102.2, D101.3, D102.3, D103.3, U101.8, U101.12, C103.2, J201.2, C201.2, C202.2, D201.3, D202.3, D203.3, U201.8, U201.12, C203.2, J301.2, C301.2, C302.2, D301.3, D302.3, D303.3, U301.8, U301.12, C303.2, U2.3, U2.8, U2.13, U2.18, U2.23, U2.28, U2.33, U2.38, C9.2, C10.2, SW1.2, J2.4, J3.2, C11.2, D8.2, R12.2, D9.1, C16.2, J4.4, C12.2, C13.2, C14.2, J5.3, R21.2, C15.2, D10.2, U3.10, U3.1, U3.19, C20.2, R40.2, R41.2, R43.2, R44.2, U3.7, U3.8, U3.9, U4.10, U4.1, U4.19, C21.2, R60.2, R61.2, U4.5, U4.6, U4.7, U4.8, U4.9, J6.2, J6.4, J6.6, J6.8, D11.2, J7.2, J7.4, J7.6, J7.8, D12.2, J8.2, J8.4, U5.3, C22.2, U6.3, C23.2]
+  "GND": [J1.2, D2.2, C1.2, C2.2, C3.2, C4.2, U1.3, U1.5, D3.2, C5.2, D5.1, D6.1, D7.1, R5.2, C6.2, C7.2, R6.2, C8.2, TP6.1, J101.2, C101.2, C102.2, D101.3, D102.3, D103.3, U101.8, U101.12, C103.2, C104.2, J201.2, C201.2, C202.2, D201.3, D202.3, D203.3, U201.8, U201.12, C203.2, C204.2, J301.2, C301.2, C302.2, D301.3, D302.3, D303.3, U301.8, U301.12, C303.2, C304.2, U2.3, U2.8, U2.13, U2.18, U2.23, U2.28, U2.33, U2.38, C9.2, C10.2, SW1.2, J2.4, J3.2, C11.2, D8.2, R12.2, D9.1, C16.2, J4.4, C12.2, C13.2, C14.2, J5.3, R21.2, C15.2, D10.2, D15.2, U3.10, U3.1, U3.19, C20.2, R40.2, R41.2, R43.2, R44.2, U3.7, U3.8, U3.9, U4.10, U4.1, U4.19, C21.2, R60.2, R61.2, U4.5, U4.6, U4.7, U4.8, U4.9, J6.2, J6.4, J6.6, J6.8, D11.2, J7.2, J7.4, J7.6, J7.8, D12.2, J8.2, J8.4, D16.3, U5.3, C22.2, U6.3, C23.2]
   "24V_FUSED": [F1.2, D1.2]
   "+24V": [D1.1, D2.1, C1.1, C2.1, U1.1, R1.1, TP1.1, R80.1, R90.1]
   "+5V": [C3.1, C4.1, U1.4, L1.2, D4.2, R2.1, TP2.1, F101.1, F201.1, F301.1, F2.1]
@@ -217,47 +229,47 @@ nets:
   "LED_2": [R2.2, D6.2]
   "+3V3": [R3.1, R4.1, TP3.1, U101.16, U101.4, C103.1, U201.16, U201.4, C203.1, U301.16, U301.4, C303.1, U2.36, C9.1, C10.1, J2.1, R10.1, R14.1, R16.1, R18.1, R20.1, R42.1, R62.1, R81.1, R91.1]
   "LED_3": [R3.2, D7.2]
-  "VREF": [R4.2, R5.1, C6.1, C7.1, TP4.1, R104.1, R105.1, R106.1, R204.1, R205.1, R206.1, R304.1, R305.1, R306.1]
+  "VREF": [R4.2, R5.1, C6.1, C7.1, C104.1, C204.1, C304.1, TP4.1, R104.1, R105.1, R106.1, R204.1, R205.1, R206.1, R304.1, R305.1, R306.1]
   "CHASSIS": [H1.1, H2.1, H3.1, H4.1, R6.1, C8.1, J101.9, J201.9, J301.9]
   "+5V_OUT": [TP5.1, J3.4, D8.1, R12.1, R13.1, C16.1, U3.20, C20.1, U4.20, C21.1]
   "SP_5V": [J101.1, F101.2, C101.1, C102.1, R101.1, R102.1, R103.1]
   "SP_IN_A+": [J101.3, D101.1, R101.2, R107.1, U101.2]
-  "SP_IN_A-": [J101.4, D101.2, R104.2, SW101.6, U101.1]
+  "SP_IN_A-": [J101.4, D101.2, R104.2, JP101.2, U101.1]
   "SP_IN_B+": [J101.5, D102.1, R102.2, R108.1, U101.6]
-  "SP_IN_B-": [J101.6, D102.2, R105.2, SW101.5, U101.7]
+  "SP_IN_B-": [J101.6, D102.2, R105.2, JP102.2, U101.7]
   "SP_IN_R+": [J101.7, D103.1, R103.2, R109.1, U101.10]
-  "SP_IN_R-": [J101.8, D103.2, R106.2, SW101.4, U101.9]
-  "SP_T_A": [R107.2, SW101.1]
+  "SP_IN_R-": [J101.8, D103.2, R106.2, JP103.2, U101.9]
+  "SP_T_A": [R107.2, JP101.1]
   "SP_A": [U101.3, U2.4]
-  "SP_T_B": [R108.2, SW101.2]
+  "SP_T_B": [R108.2, JP102.1]
   "SP_B": [U101.5, U2.5]
-  "SP_T_R": [R109.2, SW101.3]
+  "SP_T_R": [R109.2, JP103.1]
   "SP_IDX": [U101.11, U2.6]
   "XS_5V": [J201.1, F201.2, C201.1, C202.1, R201.1, R202.1, R203.1]
   "XS_IN_A+": [J201.3, D201.1, R201.2, R207.1, U201.2]
-  "XS_IN_A-": [J201.4, D201.2, R204.2, SW201.6, U201.1]
+  "XS_IN_A-": [J201.4, D201.2, R204.2, JP201.2, U201.1]
   "XS_IN_B+": [J201.5, D202.1, R202.2, R208.1, U201.6]
-  "XS_IN_B-": [J201.6, D202.2, R205.2, SW201.5, U201.7]
+  "XS_IN_B-": [J201.6, D202.2, R205.2, JP202.2, U201.7]
   "XS_IN_R+": [J201.7, D203.1, R203.2, R209.1, U201.10]
-  "XS_IN_R-": [J201.8, D203.2, R206.2, SW201.4, U201.9]
-  "XS_T_A": [R207.2, SW201.1]
+  "XS_IN_R-": [J201.8, D203.2, R206.2, JP203.2, U201.9]
+  "XS_T_A": [R207.2, JP201.1]
   "XS_A": [U201.3, U2.7]
-  "XS_T_B": [R208.2, SW201.2]
+  "XS_T_B": [R208.2, JP202.1]
   "XS_B": [U201.5, U2.9]
-  "XS_T_R": [R209.2, SW201.3]
+  "XS_T_R": [R209.2, JP203.1]
   "XS_REF": [U201.11, U2.10]
   "ZS_5V": [J301.1, F301.2, C301.1, C302.1, R301.1, R302.1, R303.1]
   "ZS_IN_A+": [J301.3, D301.1, R301.2, R307.1, U301.2]
-  "ZS_IN_A-": [J301.4, D301.2, R304.2, SW301.6, U301.1]
+  "ZS_IN_A-": [J301.4, D301.2, R304.2, JP301.2, U301.1]
   "ZS_IN_B+": [J301.5, D302.1, R302.2, R308.1, U301.6]
-  "ZS_IN_B-": [J301.6, D302.2, R305.2, SW301.5, U301.7]
+  "ZS_IN_B-": [J301.6, D302.2, R305.2, JP302.2, U301.7]
   "ZS_IN_R+": [J301.7, D303.1, R303.2, R309.1, U301.10]
-  "ZS_IN_R-": [J301.8, D303.2, R306.2, SW301.4, U301.9]
-  "ZS_T_A": [R307.2, SW301.1]
+  "ZS_IN_R-": [J301.8, D303.2, R306.2, JP303.2, U301.9]
+  "ZS_T_A": [R307.2, JP301.1]
   "ZS_A": [U301.3, U2.26]
-  "ZS_T_B": [R308.2, SW301.2]
+  "ZS_T_B": [R308.2, JP302.1]
   "ZS_B": [U301.5, U2.27]
-  "ZS_T_R": [R309.2, SW301.3]
+  "ZS_T_R": [R309.2, JP303.1]
   "ZS_REF": [U301.11, U2.29]
   "Z_STEP": [U2.11, U3.2, R40.1]
   "Z_DIR": [U2.12, U3.3, R41.1]
@@ -277,14 +289,14 @@ nets:
   "UART_TX": [U2.1, J2.2]
   "UART_RX": [U2.2, J2.3]
   "RUN": [U2.30, SW1.1]
-  "ES_SENSE": [J3.1, R10.2, R11.1, D10.1]
+  "ES_SENSE": [J3.1, R10.2, R11.1, D15.1]
   "5V_TO_ESTOP": [J3.3, F2.2]
   "LED_4": [R13.2, D9.2]
   "BTN_ENGAGE": [J4.1, R14.2, R15.1, D10.3]
   "BTN_FEED_HOLD": [J4.2, R16.2, R17.1, D10.4]
   "BTN_CYCLE_START": [J4.3, R18.2, R19.1, D10.5]
-  "POT_TOP": [R20.2, J5.1]
-  "POT_WIPER": [J5.2, R21.1, R22.1, D10.6]
+  "POT_TOP": [R20.2, J5.1, D15.4]
+  "POT_WIPER": [J5.2, R21.1, R22.1, D15.3]
   "Z_STEP_OUT_B": [U3.18, R50.1]
   "Z_STEP_OUT": [R50.2, J6.1, D11.1]
   "Z_DIR_OUT_B": [U3.17, R51.1]
@@ -292,9 +304,9 @@ nets:
   "Z_EN_OUT_B": [U3.16, R52.1]
   "Z_EN_OUT": [R52.2, J6.5, D11.4]
   "C_STEP_OUT_B": [U3.15, R53.1]
-  "C_STEP_OUT": [R53.2, J8.1, D12.5]
+  "C_STEP_OUT": [R53.2, J8.1, D16.2]
   "C_DIR_OUT_B": [U3.14, R54.1]
-  "C_DIR_OUT": [R54.2, J8.3, D12.6]
+  "C_DIR_OUT": [R54.2, J8.3, D16.1]
   "X_STEP_OUT_B": [U4.18, R70.1]
   "X_STEP_OUT": [R70.2, J7.1, D12.1]
   "X_DIR_OUT_B": [U4.17, R71.1]
@@ -310,7 +322,7 @@ power: ["+24V", "+5V", "+3V3", "+5V_OUT", GND, VREF, CHASSIS]
 power_flags: ["+24V", "+5V", "+5V_OUT", VSYS, VREF]   # through a diode, a coil, the E-stop contact, a diode; from a divider
 
 # Fourth receiver of each AM26LV32: TI wants unused inputs open. Pico: ADC_VREF, 3V3_EN (pulled up inside) and VBUS stay open.
-no_connect: [U101.13, U101.14, U101.15, U201.13, U201.14, U201.15, U301.13, U301.14, U301.15, U2.35, U2.37, U2.40, U3.13, U3.12, U3.11, U4.15, U4.14, U4.13, U4.12, U4.11, D11.5, D11.6]
+no_connect: [U101.13, U101.14, U101.15, U201.13, U201.14, U201.15, U301.13, U301.14, U301.15, U2.35, U2.37, U2.40, U3.13, U3.12, U3.11, U4.15, U4.14, U4.13, U4.12, U4.11, D11.5, D11.6, D10.1, D10.6, D12.5, D12.6, D15.5, D15.6]
 
 blocks:
   24 V input: [J1, F1, D1, D2]
@@ -321,22 +333,22 @@ blocks:
   Shield and mounting holes: [H1, H2, H3, H4, R6, C8]
   Test points: [TP1, TP2, TP3, TP4, TP5, TP6]
   Spindle encoder plug: [J101, F101, C101, C102, D101, D102, D103]
-  Spindle encoder receiver: [U101, SW101, R101, R104, R107, R102, R105, R108, R103, R106, R109, C103]
+  Spindle encoder receiver: [U101, JP101, JP102, JP103, R101, R104, R107, R102, R105, R108, R103, R106, R109, C103, C104]
   X scale plug: [J201, F201, C201, C202, D201, D202, D203]
-  X scale receiver: [U201, SW201, R201, R204, R207, R202, R205, R208, R203, R206, R209, C203]
+  X scale receiver: [U201, JP201, JP202, JP203, R201, R204, R207, R202, R205, R208, R203, R206, R209, C203, C204]
   Z scale plug: [J301, F301, C301, C302, D301, D302, D303]
-  Z scale receiver: [U301, SW301, R301, R304, R307, R302, R305, R308, R303, R306, R309, C303]
+  Z scale receiver: [U301, JP301, JP302, JP303, R301, R304, R307, R302, R305, R308, R303, R306, R309, C303, C304]
   Pico W: [U2, C9, C10]
   Reset and service port: [SW1, J2]
   E-stop: [J3, R10, R11, C11, F2, D8, R12, R13, D9, C16]
-  Buttons: [J4, R14, R15, C12, R16, R17, C13, R18, R19, C14]
+  Buttons: [J4, R14, R15, C12, R16, R17, C13, R18, R19, C14, D10]
   Feed override knob: [J5, R20, R21, R22, C15]
-  Protection of the operator lines: [D10]
+  Protection of the E-stop and knob: [D15]
   Z drive and spindle inverter outputs: [U3, C20, R40, R50, R41, R51, R42, R52, R43, R53, R44, R54]
   X drive outputs: [U4, C21, R60, R70, R61, R71, R62, R72]
   Z drive plug: [J6, D11]
   X drive plug: [J7, D12]
-  Spindle inverter plug: [J8]
+  Spindle inverter plug: [J8, D16]
   Z drive alarm: [U5, R80, D13, R81, C22]
   X drive alarm: [U6, R90, D14, R91, C23]
 
@@ -344,7 +356,7 @@ sheets:
   spindle: {title: "Spindle encoder input", role: input, blocks: ["Spindle encoder plug", "Spindle encoder receiver"]}
   xscale: {title: "X scale input", role: input, blocks: ["X scale plug", "X scale receiver"]}
   zscale: {title: "Z scale input", role: input, blocks: ["Z scale plug", "Z scale receiver"]}
-  operator: {title: "E-stop, buttons and knob", role: input, blocks: ["E-stop", "Buttons", "Feed override knob", "Protection of the operator lines"]}
+  operator: {title: "E-stop, buttons and knob", role: input, blocks: ["E-stop", "Buttons", "Feed override knob", "Protection of the E-stop and knob"]}
   alarms: {title: "Drive alarms", role: input, blocks: ["Z drive alarm", "X drive alarm"]}
   mcu: {title: "Pico W", role: control, blocks: ["Pico W", "Reset and service port"]}
   drives: {title: "Drive outputs", role: output, blocks: ["Z drive and spindle inverter outputs", "X drive outputs", "Z drive plug", "X drive plug", "Spindle inverter plug"]}
@@ -360,7 +372,7 @@ overview:                 # symbols on the first page
   E-stop: button
   Buttons: button
   Feed override knob: dial
-  Protection of the operator lines: plain
+  Protection of the E-stop and knob: plain
   Switching level for single-ended encoders: plain
 
 erc_exceptions:
@@ -369,18 +381,18 @@ erc_exceptions:
 notes:
   - sheet: spindle
     text: |
-      RS-422: all three switches of SW101 ON (120 ohm across each pair).
-      5 V TTL or NPN open collector: all three OFF, signal on the + terminal, - terminal left open.
+      RS-422: close JP101, JP102 and JP103 with solder (120 ohm across each pair).
+      5 V TTL or NPN open collector: leave all three open, signal on the + terminal, - terminal left open.
       Not for 24 V (HTL) signals: the receiver takes -0.3 to 5.5 V. An unplugged input reads high and steady.
   - sheet: xscale
     text: |
-      RS-422: all three switches of SW201 ON (120 ohm across each pair).
-      5 V TTL or NPN open collector: all three OFF, signal on the + terminal, - terminal left open.
+      RS-422: close JP201, JP202 and JP203 with solder (120 ohm across each pair).
+      5 V TTL or NPN open collector: leave all three open, signal on the + terminal, - terminal left open.
       Not for 24 V (HTL) signals: the receiver takes -0.3 to 5.5 V. An unplugged input reads high and steady.
   - sheet: zscale
     text: |
-      RS-422: all three switches of SW301 ON (120 ohm across each pair).
-      5 V TTL or NPN open collector: all three OFF, signal on the + terminal, - terminal left open.
+      RS-422: close JP301, JP302 and JP303 with solder (120 ohm across each pair).
+      5 V TTL or NPN open collector: leave all three open, signal on the + terminal, - terminal left open.
       Not for 24 V (HTL) signals: the receiver takes -0.3 to 5.5 V. An unplugged input reads high and steady.
   - sheet: zscale
     text: "The reference mark of the Z scale goes to GP22. The firmware does not read it yet."
@@ -395,7 +407,9 @@ notes:
       Drive plug: 1 PUL+  2 PUL-  3 DIR+  4 DIR-  5 ENA+  6 ENA-  7 ALM+  8 ALM-. ENA high = drive off.
       With the E-stop pressed ENA has no current: a CL57T that still has power then holds its position, without steps.
   - sheet: alarms
-    text: "The firmware does not read the alarms yet (GP26, GP27). Conducting drive output = low at the Pico."
+    text: |
+      The firmware does not read the alarms yet (GP26, GP27). Conducting drive output = low at the Pico.
+      Z_ALM_IN and X_ALM_IN come from the drive plugs, whatever way the arrow on the first page points.
   - sheet: power
     text: |
       24 V DC, about 0.4 A at full load. Converter laid out for 2 A at 5 V after table 9-3 of TI's LM2596 data sheet.

@@ -40,13 +40,16 @@ Terminal 1 is marked with a triangle on the board.
 | J6 Z drive, J7 X drive | PUL+ | PUL− | DIR+ | DIR− | ENA+ | ENA− | ALM+ | ALM− | |
 | J8 spindle inverter | step | 0 V | direction | 0 V | | | | | |
 
-**Encoders.** Each input has three switches (SW101, SW201, SW301).
+**Encoders.** Each input has three solder bridges beside its plug (JP101–103, JP201–203, JP301–303). They come open.
 
-- RS-422, such as the LS 486C: all three on.
-- 5 V TTL or NPN open collector, such as the E6B2-CWZ6C: all three off, signal on the + terminal, − terminal open.
+- RS-422: close all three with solder. Each joins a 120 Ω resistor across its pair of wires.
+- 5 V TTL or NPN open collector, such as the E6B2-CWZ6C: leave all three open, signal on the + terminal, − terminal open.
 - 24 V (HTL) signals damage the receiver.
+- **Not made for 1 Vpp sine signals.** Heidenhain lists the LS 486 with those. Read the label of the X scale before ordering the board: a 1 Vpp scale needs a comparator in front of the receiver.
+- Measure the supply at the scale: Heidenhain allows 5 V ± 5 %, and the converter's own tolerance takes most of that.
+- Order the plain AM26LV32, not the AM26LV32E: only the plain one is specified to stay steady when a terminated cable is unplugged.
 
-**Drives.** Set the signal voltage switch of the CL57T to 5 V. It leaves the factory at 24 V.
+**Drives.** Set the signal voltage switch of the CL57T to 5 V. It leaves the factory at 24 V. Its manual (V3.0) wants 4.5 to 5 V for "high", hence only 10 Ω in each output; expect about 4.7 V (calculated).
 
 **E-stop.** Two normally closed contacts.
 

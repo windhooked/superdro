@@ -32,7 +32,7 @@ parts:
   J1: {price: 0.25, guess: true}
   J2: {price: 0.05, guess: true}
   # small parts
-  "SW?01": {price: {1: 0.39, 10: 0.303, 30: 0.267, 100: 0.222}, guess: true}   # LCSC C7503425, pads not compared yet
+  "JP*": {price: 0, source: "copper on the board"}   # before "R*", which their value would match
   SW1: {price: 0.10, guess: true}
   "10u 25V": {price: 0.05, guess: true}
   "C*": {price: 0.01, guess: true}
@@ -53,7 +53,7 @@ per_board:
 
 per_order:
   - {name: "Assembly set-up and stencil (Economic)", price: 9.71, source: "jlcpcb.com/help/article/pcb-assembly-price"}
-  - {name: "Loading 16 kinds of part not kept on the machine, 3.07 each", price: 49.12, guess: true}   # the fee is JLCPCB's, the 16 is counted by hand
+  - {name: "Loading 15 kinds of part not kept on the machine, 3.07 each", price: 46.05, guess: true}   # the fee is JLCPCB's, the 15 is counted by hand
 
 assembly:                 # SMD only: terminals, sockets and fuse holder are soldered by hand
   {per_smd_joint: 0.0016, source: "jlcpcb.com/help/article/pcb-assembly-price"}

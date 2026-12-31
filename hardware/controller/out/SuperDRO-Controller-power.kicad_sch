@@ -2983,8 +2983,8 @@
 		(on_board yes)
 		(dnp no)
 		(fields_autoplaced no)
-		(uuid "2c6886a9-ee8f-5728-a0ec-37422d41d1a0")
-		(property "Reference" "#PWR122"
+		(uuid "368716cd-501e-5fcc-a106-444df6e8b05e")
+		(property "Reference" "#PWR130"
 			(at 130.81 50.8 0)
 			(effects
 				(font
@@ -3002,12 +3002,12 @@
 			)
 		)
 		(pin "1"
-			(uuid "3e0129d4-ada6-5e28-a92f-d7b8c8c1b87d")
+			(uuid "60bb4a21-7d1a-5c30-a33d-b054e7becd65")
 		)
 		(instances
 			(project "SuperDRO-Controller"
 				(path "/83d5bcc4-facc-539f-bcc6-61d671b7476f/35b949f4-f7a3-5a72-93b8-9d7759ff31ed"
-					(reference "#PWR122")
+					(reference "#PWR130")
 					(unit 1)
 				)
 			)
@@ -3022,8 +3022,8 @@
 		(on_board yes)
 		(dnp no)
 		(fields_autoplaced no)
-		(uuid "9d1e8f28-d49d-55b5-84df-5309448034a9")
-		(property "Reference" "#PWR123"
+		(uuid "2179aeef-361b-5960-a1e0-f4013889d7a2")
+		(property "Reference" "#PWR131"
 			(at 115.57 73.66 0)
 			(effects
 				(font
@@ -3041,12 +3041,12 @@
 			)
 		)
 		(pin "1"
-			(uuid "4649677c-e6ad-501f-a142-234efad81378")
+			(uuid "c5057a83-b79b-537e-b6c7-cfa1b15663df")
 		)
 		(instances
 			(project "SuperDRO-Controller"
 				(path "/83d5bcc4-facc-539f-bcc6-61d671b7476f/35b949f4-f7a3-5a72-93b8-9d7759ff31ed"
-					(reference "#PWR123")
+					(reference "#PWR131")
 					(unit 1)
 				)
 			)
@@ -3061,8 +3061,8 @@
 		(on_board yes)
 		(dnp no)
 		(fields_autoplaced no)
-		(uuid "c0ed2bb2-b6b9-5a61-bc92-19f8da012de4")
-		(property "Reference" "#PWR124"
+		(uuid "ce5c42c3-e279-5d42-8c74-0df8a26edf86")
+		(property "Reference" "#PWR132"
 			(at 101.6 91.44 0)
 			(effects
 				(font
@@ -3080,12 +3080,12 @@
 			)
 		)
 		(pin "1"
-			(uuid "add61e65-63b4-52c9-9019-9a4935a9bb74")
+			(uuid "d69de3f7-0d16-5fdd-bfbf-a6d194cb0b08")
 		)
 		(instances
 			(project "SuperDRO-Controller"
 				(path "/83d5bcc4-facc-539f-bcc6-61d671b7476f/35b949f4-f7a3-5a72-93b8-9d7759ff31ed"
-					(reference "#PWR124")
+					(reference "#PWR132")
 					(unit 1)
 				)
 			)
@@ -3100,8 +3100,8 @@
 		(on_board yes)
 		(dnp no)
 		(fields_autoplaced no)
-		(uuid "58a78489-08dc-5af8-8d17-9bcce54b7f9d")
-		(property "Reference" "#PWR125"
+		(uuid "d2d32cb2-0cae-567b-a135-da64514ce9fe")
+		(property "Reference" "#PWR133"
 			(at 101.6 99.06 0)
 			(effects
 				(font
@@ -3119,12 +3119,12 @@
 			)
 		)
 		(pin "1"
-			(uuid "b2166bba-8489-5412-93ce-0b8c11a70b59")
+			(uuid "1dfcd015-5039-54b3-80d3-f1aa9bdf1c5e")
 		)
 		(instances
 			(project "SuperDRO-Controller"
 				(path "/83d5bcc4-facc-539f-bcc6-61d671b7476f/35b949f4-f7a3-5a72-93b8-9d7759ff31ed"
-					(reference "#PWR125")
+					(reference "#PWR133")
 					(unit 1)
 				)
 			)
@@ -3139,8 +3139,8 @@
 		(on_board yes)
 		(dnp no)
 		(fields_autoplaced no)
-		(uuid "55d74119-cd6a-550f-be47-4ea8638d2e8b")
-		(property "Reference" "#PWR126"
+		(uuid "42fc104a-0421-5374-9c35-33257025ad43")
+		(property "Reference" "#PWR134"
 			(at 139.7 91.44 0)
 			(effects
 				(font
@@ -3158,12 +3158,12 @@
 			)
 		)
 		(pin "1"
-			(uuid "04dfef4f-5f55-5001-a82f-1b8f6912e12a")
+			(uuid "d329a2c5-b42a-5f03-ae47-bd5eeebf9fb3")
 		)
 		(instances
 			(project "SuperDRO-Controller"
 				(path "/83d5bcc4-facc-539f-bcc6-61d671b7476f/35b949f4-f7a3-5a72-93b8-9d7759ff31ed"
-					(reference "#PWR126")
+					(reference "#PWR134")
 					(unit 1)
 				)
 			)
@@ -3589,8 +3589,8 @@
 		(on_board yes)
 		(dnp no)
 		(fields_autoplaced no)
-		(uuid "6d265f12-6d1c-51f3-9e0a-cb60d11f8821")
-		(property "Reference" "#PWR127"
+		(uuid "0f29a43c-217d-5660-bfb0-d2b2cbb17217")
+		(property "Reference" "#PWR135"
 			(at 309.88 68.58 0)
 			(effects
 				(font
@@ -3601,318 +3601,6 @@
 		)
 		(property "Value" "+5V"
 			(at 309.88 64.84 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "84f29baf-4623-5d24-bcf1-f21ea1576886")
-		)
-		(instances
-			(project "SuperDRO-Controller"
-				(path "/83d5bcc4-facc-539f-bcc6-61d671b7476f/35b949f4-f7a3-5a72-93b8-9d7759ff31ed"
-					(reference "#PWR127")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "power:GND")
-		(at 314.96 83.82 0)
-		(unit 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(dnp no)
-		(fields_autoplaced no)
-		(uuid "8fa352d7-50f0-5966-987e-a4b446e95359")
-		(property "Reference" "#PWR128"
-			(at 314.96 83.82 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "Value" "GND"
-			(at 314.96 87.56 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "51fc4ef2-c225-5c1c-9feb-65a59e263769")
-		)
-		(instances
-			(project "SuperDRO-Controller"
-				(path "/83d5bcc4-facc-539f-bcc6-61d671b7476f/35b949f4-f7a3-5a72-93b8-9d7759ff31ed"
-					(reference "#PWR128")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "power:+24V")
-		(at 212.09 71.12 0)
-		(unit 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(dnp no)
-		(fields_autoplaced no)
-		(uuid "ad18ad1a-0633-5e9e-939e-0382fa0c4aa5")
-		(property "Reference" "#PWR129"
-			(at 212.09 71.12 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "Value" "+24V"
-			(at 212.09 67.38 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "91b9f14d-0d9c-573d-a9e1-8e3af310cf3d")
-		)
-		(instances
-			(project "SuperDRO-Controller"
-				(path "/83d5bcc4-facc-539f-bcc6-61d671b7476f/35b949f4-f7a3-5a72-93b8-9d7759ff31ed"
-					(reference "#PWR129")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "power:GND")
-		(at 212.09 76.2 0)
-		(unit 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(dnp no)
-		(fields_autoplaced no)
-		(uuid "368716cd-501e-5fcc-a106-444df6e8b05e")
-		(property "Reference" "#PWR130"
-			(at 212.09 76.2 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "Value" "GND"
-			(at 212.09 79.94 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "60bb4a21-7d1a-5c30-a33d-b054e7becd65")
-		)
-		(instances
-			(project "SuperDRO-Controller"
-				(path "/83d5bcc4-facc-539f-bcc6-61d671b7476f/35b949f4-f7a3-5a72-93b8-9d7759ff31ed"
-					(reference "#PWR130")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "power:+5V")
-		(at 242.57 71.12 0)
-		(unit 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(dnp no)
-		(fields_autoplaced no)
-		(uuid "2179aeef-361b-5960-a1e0-f4013889d7a2")
-		(property "Reference" "#PWR131"
-			(at 242.57 71.12 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "Value" "+5V"
-			(at 242.57 67.38 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "c5057a83-b79b-537e-b6c7-cfa1b15663df")
-		)
-		(instances
-			(project "SuperDRO-Controller"
-				(path "/83d5bcc4-facc-539f-bcc6-61d671b7476f/35b949f4-f7a3-5a72-93b8-9d7759ff31ed"
-					(reference "#PWR131")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "power:GND")
-		(at 227.33 81.28 0)
-		(unit 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(dnp no)
-		(fields_autoplaced no)
-		(uuid "ce5c42c3-e279-5d42-8c74-0df8a26edf86")
-		(property "Reference" "#PWR132"
-			(at 227.33 81.28 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "Value" "GND"
-			(at 227.33 85.02 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "d69de3f7-0d16-5fdd-bfbf-a6d194cb0b08")
-		)
-		(instances
-			(project "SuperDRO-Controller"
-				(path "/83d5bcc4-facc-539f-bcc6-61d671b7476f/35b949f4-f7a3-5a72-93b8-9d7759ff31ed"
-					(reference "#PWR132")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "power:+24V")
-		(at 182.88 54.61 0)
-		(unit 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(dnp no)
-		(fields_autoplaced no)
-		(uuid "d2d32cb2-0cae-567b-a135-da64514ce9fe")
-		(property "Reference" "#PWR133"
-			(at 182.88 54.61 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "Value" "+24V"
-			(at 182.88 50.87 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "1dfcd015-5039-54b3-80d3-f1aa9bdf1c5e")
-		)
-		(instances
-			(project "SuperDRO-Controller"
-				(path "/83d5bcc4-facc-539f-bcc6-61d671b7476f/35b949f4-f7a3-5a72-93b8-9d7759ff31ed"
-					(reference "#PWR133")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "power:GND")
-		(at 182.88 62.23 0)
-		(unit 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(dnp no)
-		(fields_autoplaced no)
-		(uuid "42fc104a-0421-5374-9c35-33257025ad43")
-		(property "Reference" "#PWR134"
-			(at 182.88 62.23 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "Value" "GND"
-			(at 182.88 65.97 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-			)
-		)
-		(pin "1"
-			(uuid "d329a2c5-b42a-5f03-ae47-bd5eeebf9fb3")
-		)
-		(instances
-			(project "SuperDRO-Controller"
-				(path "/83d5bcc4-facc-539f-bcc6-61d671b7476f/35b949f4-f7a3-5a72-93b8-9d7759ff31ed"
-					(reference "#PWR134")
-					(unit 1)
-				)
-			)
-		)
-	)
-	(symbol
-		(lib_id "power:+24V")
-		(at 250.19 54.61 0)
-		(unit 1)
-		(exclude_from_sim no)
-		(in_bom yes)
-		(on_board yes)
-		(dnp no)
-		(fields_autoplaced no)
-		(uuid "0f29a43c-217d-5660-bfb0-d2b2cbb17217")
-		(property "Reference" "#PWR135"
-			(at 250.19 54.61 0)
-			(effects
-				(font
-					(size 1.27 1.27)
-				)
-				(hide yes)
-			)
-		)
-		(property "Value" "+24V"
-			(at 250.19 50.87 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -3933,7 +3621,7 @@
 	)
 	(symbol
 		(lib_id "power:GND")
-		(at 250.19 62.23 0)
+		(at 314.96 83.82 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -3942,7 +3630,7 @@
 		(fields_autoplaced no)
 		(uuid "e8754acf-6abb-5e0d-91eb-518e68ba8f26")
 		(property "Reference" "#PWR136"
-			(at 250.19 62.23 0)
+			(at 314.96 83.82 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -3951,7 +3639,7 @@
 			)
 		)
 		(property "Value" "GND"
-			(at 250.19 65.97 0)
+			(at 314.96 87.56 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -3971,8 +3659,8 @@
 		)
 	)
 	(symbol
-		(lib_id "power:+5V")
-		(at 267.97 54.61 0)
+		(lib_id "power:+24V")
+		(at 212.09 71.12 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -3981,7 +3669,7 @@
 		(fields_autoplaced no)
 		(uuid "9f6929fe-6c32-5b1f-bd17-dfa4f61f0d3f")
 		(property "Reference" "#PWR137"
-			(at 267.97 54.61 0)
+			(at 212.09 71.12 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -3989,8 +3677,8 @@
 				(hide yes)
 			)
 		)
-		(property "Value" "+5V"
-			(at 267.97 50.87 0)
+		(property "Value" "+24V"
+			(at 212.09 67.38 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -4011,7 +3699,7 @@
 	)
 	(symbol
 		(lib_id "power:GND")
-		(at 267.97 62.23 0)
+		(at 212.09 76.2 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -4020,7 +3708,7 @@
 		(fields_autoplaced no)
 		(uuid "87627f87-f707-584a-a8e2-6bca4222179e")
 		(property "Reference" "#PWR138"
-			(at 267.97 62.23 0)
+			(at 212.09 76.2 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -4029,7 +3717,7 @@
 			)
 		)
 		(property "Value" "GND"
-			(at 267.97 65.97 0)
+			(at 212.09 79.94 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -4050,7 +3738,7 @@
 	)
 	(symbol
 		(lib_id "power:+5V")
-		(at 163.83 54.61 0)
+		(at 242.57 71.12 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -4059,7 +3747,7 @@
 		(fields_autoplaced no)
 		(uuid "53719081-98dd-5831-b609-9272ac708bed")
 		(property "Reference" "#PWR139"
-			(at 163.83 54.61 0)
+			(at 242.57 71.12 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -4068,7 +3756,7 @@
 			)
 		)
 		(property "Value" "+5V"
-			(at 163.83 50.87 0)
+			(at 242.57 67.38 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -4089,7 +3777,7 @@
 	)
 	(symbol
 		(lib_id "power:GND")
-		(at 163.83 62.23 0)
+		(at 227.33 81.28 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -4098,7 +3786,7 @@
 		(fields_autoplaced no)
 		(uuid "38b6c511-760a-5c53-a186-04175458e01e")
 		(property "Reference" "#PWR140"
-			(at 163.83 62.23 0)
+			(at 227.33 81.28 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -4107,7 +3795,7 @@
 			)
 		)
 		(property "Value" "GND"
-			(at 163.83 65.97 0)
+			(at 227.33 85.02 0)
 			(effects
 				(font
 					(size 1.27 1.27)
@@ -4127,8 +3815,8 @@
 		)
 	)
 	(symbol
-		(lib_id "power:+5V")
-		(at 177.8 101.6 0)
+		(lib_id "power:+24V")
+		(at 182.88 54.61 0)
 		(unit 1)
 		(exclude_from_sim no)
 		(in_bom yes)
@@ -4137,6 +3825,318 @@
 		(fields_autoplaced no)
 		(uuid "1f5a00b9-c65d-5bf5-ae97-cc42fe4c48fd")
 		(property "Reference" "#PWR141"
+			(at 182.88 54.61 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Value" "+24V"
+			(at 182.88 50.87 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "54baf46f-6f91-5c09-93b8-07380e153790")
+		)
+		(instances
+			(project "SuperDRO-Controller"
+				(path "/83d5bcc4-facc-539f-bcc6-61d671b7476f/35b949f4-f7a3-5a72-93b8-9d7759ff31ed"
+					(reference "#PWR141")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "power:GND")
+		(at 182.88 62.23 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced no)
+		(uuid "76e21ebc-ce76-5cae-8da3-2b957a6e77ef")
+		(property "Reference" "#PWR142"
+			(at 182.88 62.23 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Value" "GND"
+			(at 182.88 65.97 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "26c48a1f-5c85-58f1-952f-2693f3fd6ec9")
+		)
+		(instances
+			(project "SuperDRO-Controller"
+				(path "/83d5bcc4-facc-539f-bcc6-61d671b7476f/35b949f4-f7a3-5a72-93b8-9d7759ff31ed"
+					(reference "#PWR142")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "power:+24V")
+		(at 250.19 54.61 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced no)
+		(uuid "23da59b6-76d9-59f1-bca9-4036a61f4676")
+		(property "Reference" "#PWR143"
+			(at 250.19 54.61 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Value" "+24V"
+			(at 250.19 50.87 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "0a41d614-26d4-57d1-bb22-ae5944642844")
+		)
+		(instances
+			(project "SuperDRO-Controller"
+				(path "/83d5bcc4-facc-539f-bcc6-61d671b7476f/35b949f4-f7a3-5a72-93b8-9d7759ff31ed"
+					(reference "#PWR143")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "power:GND")
+		(at 250.19 62.23 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced no)
+		(uuid "30e79ee4-969e-5136-883a-3945ba23e0ae")
+		(property "Reference" "#PWR144"
+			(at 250.19 62.23 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Value" "GND"
+			(at 250.19 65.97 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "41a399ff-0a7b-5a48-b9b7-f9dd691fab89")
+		)
+		(instances
+			(project "SuperDRO-Controller"
+				(path "/83d5bcc4-facc-539f-bcc6-61d671b7476f/35b949f4-f7a3-5a72-93b8-9d7759ff31ed"
+					(reference "#PWR144")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "power:+5V")
+		(at 267.97 54.61 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced no)
+		(uuid "36c033a6-f859-5d00-9987-dc7470bb5a8b")
+		(property "Reference" "#PWR145"
+			(at 267.97 54.61 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Value" "+5V"
+			(at 267.97 50.87 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "ef918458-fbe5-5e11-988d-884983a2a731")
+		)
+		(instances
+			(project "SuperDRO-Controller"
+				(path "/83d5bcc4-facc-539f-bcc6-61d671b7476f/35b949f4-f7a3-5a72-93b8-9d7759ff31ed"
+					(reference "#PWR145")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "power:GND")
+		(at 267.97 62.23 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced no)
+		(uuid "d8202264-e065-5994-83d6-52a2b232c91d")
+		(property "Reference" "#PWR146"
+			(at 267.97 62.23 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Value" "GND"
+			(at 267.97 65.97 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "00cf24ad-9ba0-5e6a-a2e9-08d6977b7221")
+		)
+		(instances
+			(project "SuperDRO-Controller"
+				(path "/83d5bcc4-facc-539f-bcc6-61d671b7476f/35b949f4-f7a3-5a72-93b8-9d7759ff31ed"
+					(reference "#PWR146")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "power:+5V")
+		(at 163.83 54.61 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced no)
+		(uuid "6e8f04a2-3827-55ea-b085-13a0f88086a9")
+		(property "Reference" "#PWR147"
+			(at 163.83 54.61 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Value" "+5V"
+			(at 163.83 50.87 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "49df16ed-80b5-5906-bf35-d86c61cb738a")
+		)
+		(instances
+			(project "SuperDRO-Controller"
+				(path "/83d5bcc4-facc-539f-bcc6-61d671b7476f/35b949f4-f7a3-5a72-93b8-9d7759ff31ed"
+					(reference "#PWR147")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "power:GND")
+		(at 163.83 62.23 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced no)
+		(uuid "d8f2d21a-f77d-506a-9d88-8cf4ff8916ca")
+		(property "Reference" "#PWR148"
+			(at 163.83 62.23 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+				(hide yes)
+			)
+		)
+		(property "Value" "GND"
+			(at 163.83 65.97 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "37379c07-4c9e-5c65-98e6-6f38478a2345")
+		)
+		(instances
+			(project "SuperDRO-Controller"
+				(path "/83d5bcc4-facc-539f-bcc6-61d671b7476f/35b949f4-f7a3-5a72-93b8-9d7759ff31ed"
+					(reference "#PWR148")
+					(unit 1)
+				)
+			)
+		)
+	)
+	(symbol
+		(lib_id "power:+5V")
+		(at 177.8 101.6 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(dnp no)
+		(fields_autoplaced no)
+		(uuid "29630843-a049-58ab-926d-c5c266106f15")
+		(property "Reference" "#PWR149"
 			(at 177.8 101.6 0)
 			(effects
 				(font
@@ -4154,12 +4154,12 @@
 			)
 		)
 		(pin "1"
-			(uuid "54baf46f-6f91-5c09-93b8-07380e153790")
+			(uuid "716f733e-6d90-57c8-aff7-25fb2c5594ec")
 		)
 		(instances
 			(project "SuperDRO-Controller"
 				(path "/83d5bcc4-facc-539f-bcc6-61d671b7476f/35b949f4-f7a3-5a72-93b8-9d7759ff31ed"
-					(reference "#PWR141")
+					(reference "#PWR149")
 					(unit 1)
 				)
 			)
@@ -4318,8 +4318,8 @@
 		(on_board yes)
 		(dnp no)
 		(fields_autoplaced no)
-		(uuid "76e21ebc-ce76-5cae-8da3-2b957a6e77ef")
-		(property "Reference" "#PWR142"
+		(uuid "373cec10-31bb-5ab1-8406-50b8cc18c5c6")
+		(property "Reference" "#PWR150"
 			(at 124.46 142.24 0)
 			(effects
 				(font
@@ -4337,12 +4337,12 @@
 			)
 		)
 		(pin "1"
-			(uuid "26c48a1f-5c85-58f1-952f-2693f3fd6ec9")
+			(uuid "04dc1194-f4d4-593f-a07d-9affa656c58c")
 		)
 		(instances
 			(project "SuperDRO-Controller"
 				(path "/83d5bcc4-facc-539f-bcc6-61d671b7476f/35b949f4-f7a3-5a72-93b8-9d7759ff31ed"
-					(reference "#PWR142")
+					(reference "#PWR150")
 					(unit 1)
 				)
 			)
@@ -4357,8 +4357,8 @@
 		(on_board yes)
 		(dnp no)
 		(fields_autoplaced no)
-		(uuid "23da59b6-76d9-59f1-bca9-4036a61f4676")
-		(property "Reference" "#PWR143"
+		(uuid "a21a9ff3-7f2e-562f-8008-3beeae001053")
+		(property "Reference" "#PWR151"
 			(at 129.54 157.48 0)
 			(effects
 				(font
@@ -4376,12 +4376,12 @@
 			)
 		)
 		(pin "1"
-			(uuid "0a41d614-26d4-57d1-bb22-ae5944642844")
+			(uuid "cfdb4db0-2945-5922-bb28-3a12c944411a")
 		)
 		(instances
 			(project "SuperDRO-Controller"
 				(path "/83d5bcc4-facc-539f-bcc6-61d671b7476f/35b949f4-f7a3-5a72-93b8-9d7759ff31ed"
-					(reference "#PWR143")
+					(reference "#PWR151")
 					(unit 1)
 				)
 			)
@@ -4708,8 +4708,8 @@
 		(on_board yes)
 		(dnp no)
 		(fields_autoplaced no)
-		(uuid "30e79ee4-969e-5136-883a-3945ba23e0ae")
-		(property "Reference" "#PWR144"
+		(uuid "b38bfb08-cca0-5800-8a2f-84032c11754f")
+		(property "Reference" "#PWR152"
 			(at 170.18 125.73 0)
 			(effects
 				(font
@@ -4727,12 +4727,12 @@
 			)
 		)
 		(pin "1"
-			(uuid "41a399ff-0a7b-5a48-b9b7-f9dd691fab89")
+			(uuid "3e9001ed-5e1a-51c0-a8ca-f4e2d2257511")
 		)
 		(instances
 			(project "SuperDRO-Controller"
 				(path "/83d5bcc4-facc-539f-bcc6-61d671b7476f/35b949f4-f7a3-5a72-93b8-9d7759ff31ed"
-					(reference "#PWR144")
+					(reference "#PWR152")
 					(unit 1)
 				)
 			)
@@ -4747,8 +4747,8 @@
 		(on_board yes)
 		(dnp no)
 		(fields_autoplaced no)
-		(uuid "36c033a6-f859-5d00-9987-dc7470bb5a8b")
-		(property "Reference" "#PWR145"
+		(uuid "2269e519-45db-5013-a39a-14f48ab84a03")
+		(property "Reference" "#PWR153"
 			(at 170.18 140.97 0)
 			(effects
 				(font
@@ -4766,12 +4766,12 @@
 			)
 		)
 		(pin "1"
-			(uuid "ef918458-fbe5-5e11-988d-884983a2a731")
+			(uuid "78a21937-a072-57fa-aba2-e652da6f10a3")
 		)
 		(instances
 			(project "SuperDRO-Controller"
 				(path "/83d5bcc4-facc-539f-bcc6-61d671b7476f/35b949f4-f7a3-5a72-93b8-9d7759ff31ed"
-					(reference "#PWR145")
+					(reference "#PWR153")
 					(unit 1)
 				)
 			)
@@ -4786,8 +4786,8 @@
 		(on_board yes)
 		(dnp no)
 		(fields_autoplaced no)
-		(uuid "d8202264-e065-5994-83d6-52a2b232c91d")
-		(property "Reference" "#PWR146"
+		(uuid "2e0269a9-c3ea-5a32-9125-0e86478e6793")
+		(property "Reference" "#PWR154"
 			(at 209.55 125.73 0)
 			(effects
 				(font
@@ -4805,12 +4805,12 @@
 			)
 		)
 		(pin "1"
-			(uuid "00cf24ad-9ba0-5e6a-a2e9-08d6977b7221")
+			(uuid "8366811f-4996-58a9-b2c3-660e5dee1ce8")
 		)
 		(instances
 			(project "SuperDRO-Controller"
 				(path "/83d5bcc4-facc-539f-bcc6-61d671b7476f/35b949f4-f7a3-5a72-93b8-9d7759ff31ed"
-					(reference "#PWR146")
+					(reference "#PWR154")
 					(unit 1)
 				)
 			)
@@ -4825,8 +4825,8 @@
 		(on_board yes)
 		(dnp no)
 		(fields_autoplaced no)
-		(uuid "6e8f04a2-3827-55ea-b085-13a0f88086a9")
-		(property "Reference" "#PWR147"
+		(uuid "1723a59c-372c-5be3-851f-53c1b554f5b8")
+		(property "Reference" "#PWR155"
 			(at 209.55 140.97 0)
 			(effects
 				(font
@@ -4844,12 +4844,12 @@
 			)
 		)
 		(pin "1"
-			(uuid "49df16ed-80b5-5906-bf35-d86c61cb738a")
+			(uuid "79713587-b156-5a36-8d35-e975e3a4c5c1")
 		)
 		(instances
 			(project "SuperDRO-Controller"
 				(path "/83d5bcc4-facc-539f-bcc6-61d671b7476f/35b949f4-f7a3-5a72-93b8-9d7759ff31ed"
-					(reference "#PWR147")
+					(reference "#PWR155")
 					(unit 1)
 				)
 			)
@@ -4864,8 +4864,8 @@
 		(on_board yes)
 		(dnp no)
 		(fields_autoplaced no)
-		(uuid "d8f2d21a-f77d-506a-9d88-8cf4ff8916ca")
-		(property "Reference" "#PWR148"
+		(uuid "ad6c9b6d-392a-5ccb-9732-9c7336a114b6")
+		(property "Reference" "#PWR156"
 			(at 170.18 158.75 0)
 			(effects
 				(font
@@ -4883,12 +4883,12 @@
 			)
 		)
 		(pin "1"
-			(uuid "37379c07-4c9e-5c65-98e6-6f38478a2345")
+			(uuid "cc72677d-94a2-5a06-ad8e-1c6d14e7fe1b")
 		)
 		(instances
 			(project "SuperDRO-Controller"
 				(path "/83d5bcc4-facc-539f-bcc6-61d671b7476f/35b949f4-f7a3-5a72-93b8-9d7759ff31ed"
-					(reference "#PWR148")
+					(reference "#PWR156")
 					(unit 1)
 				)
 			)
@@ -4903,8 +4903,8 @@
 		(on_board yes)
 		(dnp no)
 		(fields_autoplaced no)
-		(uuid "29630843-a049-58ab-926d-c5c266106f15")
-		(property "Reference" "#PWR149"
+		(uuid "8ead4970-734c-598e-8be5-8c721ccb0860")
+		(property "Reference" "#PWR157"
 			(at 170.18 173.99 0)
 			(effects
 				(font
@@ -4922,12 +4922,12 @@
 			)
 		)
 		(pin "1"
-			(uuid "716f733e-6d90-57c8-aff7-25fb2c5594ec")
+			(uuid "f51ed991-9cc5-57ff-9483-fce9fdb0190e")
 		)
 		(instances
 			(project "SuperDRO-Controller"
 				(path "/83d5bcc4-facc-539f-bcc6-61d671b7476f/35b949f4-f7a3-5a72-93b8-9d7759ff31ed"
-					(reference "#PWR149")
+					(reference "#PWR157")
 					(unit 1)
 				)
 			)
@@ -5188,8 +5188,8 @@
 		(on_board yes)
 		(dnp no)
 		(fields_autoplaced no)
-		(uuid "373cec10-31bb-5ab1-8406-50b8cc18c5c6")
-		(property "Reference" "#PWR150"
+		(uuid "fbbdda7c-8e09-50aa-a05c-ec0cbcdd3bbd")
+		(property "Reference" "#PWR158"
 			(at 237.49 139.7 0)
 			(effects
 				(font
@@ -5207,12 +5207,12 @@
 			)
 		)
 		(pin "1"
-			(uuid "04dc1194-f4d4-593f-a07d-9affa656c58c")
+			(uuid "48263e2d-2a62-5dbe-ad8c-7f9826e84c4a")
 		)
 		(instances
 			(project "SuperDRO-Controller"
 				(path "/83d5bcc4-facc-539f-bcc6-61d671b7476f/35b949f4-f7a3-5a72-93b8-9d7759ff31ed"
-					(reference "#PWR150")
+					(reference "#PWR158")
 					(unit 1)
 				)
 			)
@@ -5227,8 +5227,8 @@
 		(on_board yes)
 		(dnp no)
 		(fields_autoplaced no)
-		(uuid "a21a9ff3-7f2e-562f-8008-3beeae001053")
-		(property "Reference" "#PWR151"
+		(uuid "2e1b734a-4f2c-56e1-9231-c78be8adbcae")
+		(property "Reference" "#PWR159"
 			(at 250.19 139.7 0)
 			(effects
 				(font
@@ -5246,12 +5246,12 @@
 			)
 		)
 		(pin "1"
-			(uuid "cfdb4db0-2945-5922-bb28-3a12c944411a")
+			(uuid "8d59fb51-4ef0-5dcc-bb01-ec2b665191d3")
 		)
 		(instances
 			(project "SuperDRO-Controller"
 				(path "/83d5bcc4-facc-539f-bcc6-61d671b7476f/35b949f4-f7a3-5a72-93b8-9d7759ff31ed"
-					(reference "#PWR151")
+					(reference "#PWR159")
 					(unit 1)
 				)
 			)
@@ -5266,8 +5266,8 @@
 		(on_board yes)
 		(dnp no)
 		(fields_autoplaced no)
-		(uuid "b38bfb08-cca0-5800-8a2f-84032c11754f")
-		(property "Reference" "#PWR152"
+		(uuid "58b81ea5-a96d-52b0-a1f1-0e66c4864361")
+		(property "Reference" "#PWR160"
 			(at 265.43 139.7 0)
 			(effects
 				(font
@@ -5285,12 +5285,12 @@
 			)
 		)
 		(pin "1"
-			(uuid "3e9001ed-5e1a-51c0-a8ca-f4e2d2257511")
+			(uuid "4e9def71-8f06-5e82-80a9-cc865c6a5fe6")
 		)
 		(instances
 			(project "SuperDRO-Controller"
 				(path "/83d5bcc4-facc-539f-bcc6-61d671b7476f/35b949f4-f7a3-5a72-93b8-9d7759ff31ed"
-					(reference "#PWR152")
+					(reference "#PWR160")
 					(unit 1)
 				)
 			)
@@ -5305,8 +5305,8 @@
 		(on_board yes)
 		(dnp no)
 		(fields_autoplaced no)
-		(uuid "2269e519-45db-5013-a39a-14f48ab84a03")
-		(property "Reference" "#PWR153"
+		(uuid "f29de5a7-2d92-5593-afa5-9df6a10be4f5")
+		(property "Reference" "#PWR161"
 			(at 265.43 147.32 0)
 			(effects
 				(font
@@ -5324,12 +5324,12 @@
 			)
 		)
 		(pin "1"
-			(uuid "78a21937-a072-57fa-aba2-e652da6f10a3")
+			(uuid "3f11dc66-317c-54d0-8adf-e031f869f36d")
 		)
 		(instances
 			(project "SuperDRO-Controller"
 				(path "/83d5bcc4-facc-539f-bcc6-61d671b7476f/35b949f4-f7a3-5a72-93b8-9d7759ff31ed"
-					(reference "#PWR153")
+					(reference "#PWR161")
 					(unit 1)
 				)
 			)
@@ -5344,8 +5344,8 @@
 		(on_board yes)
 		(dnp no)
 		(fields_autoplaced no)
-		(uuid "2e0269a9-c3ea-5a32-9125-0e86478e6793")
-		(property "Reference" "#PWR154"
+		(uuid "640cedcf-d922-5e8c-9e07-04bf0b1b2f4a")
+		(property "Reference" "#PWR162"
 			(at 283.21 139.7 0)
 			(effects
 				(font
@@ -5363,12 +5363,12 @@
 			)
 		)
 		(pin "1"
-			(uuid "8366811f-4996-58a9-b2c3-660e5dee1ce8")
+			(uuid "d8878099-53a2-5e9a-937e-a040ccce963a")
 		)
 		(instances
 			(project "SuperDRO-Controller"
 				(path "/83d5bcc4-facc-539f-bcc6-61d671b7476f/35b949f4-f7a3-5a72-93b8-9d7759ff31ed"
-					(reference "#PWR154")
+					(reference "#PWR162")
 					(unit 1)
 				)
 			)
@@ -5383,8 +5383,8 @@
 		(on_board yes)
 		(dnp no)
 		(fields_autoplaced no)
-		(uuid "1723a59c-372c-5be3-851f-53c1b554f5b8")
-		(property "Reference" "#PWR155"
+		(uuid "c65ea064-bb95-52ca-8810-eafe9ffecc12")
+		(property "Reference" "#PWR163"
 			(at 283.21 147.32 0)
 			(effects
 				(font
@@ -5402,12 +5402,12 @@
 			)
 		)
 		(pin "1"
-			(uuid "79713587-b156-5a36-8d35-e975e3a4c5c1")
+			(uuid "02cd9a28-afb5-5b70-8ae5-782f355d5bc2")
 		)
 		(instances
 			(project "SuperDRO-Controller"
 				(path "/83d5bcc4-facc-539f-bcc6-61d671b7476f/35b949f4-f7a3-5a72-93b8-9d7759ff31ed"
-					(reference "#PWR155")
+					(reference "#PWR163")
 					(unit 1)
 				)
 			)
@@ -5422,8 +5422,8 @@
 		(on_board yes)
 		(dnp no)
 		(fields_autoplaced no)
-		(uuid "ad6c9b6d-392a-5ccb-9732-9c7336a114b6")
-		(property "Reference" "#PWR156"
+		(uuid "f967b5ec-d892-55c2-a75c-0dc364fca412")
+		(property "Reference" "#PWR164"
 			(at 307.34 139.7 0)
 			(effects
 				(font
@@ -5441,12 +5441,12 @@
 			)
 		)
 		(pin "1"
-			(uuid "cc72677d-94a2-5a06-ad8e-1c6d14e7fe1b")
+			(uuid "479545ae-23ee-59aa-85df-1f13f9cf41ba")
 		)
 		(instances
 			(project "SuperDRO-Controller"
 				(path "/83d5bcc4-facc-539f-bcc6-61d671b7476f/35b949f4-f7a3-5a72-93b8-9d7759ff31ed"
-					(reference "#PWR156")
+					(reference "#PWR164")
 					(unit 1)
 				)
 			)
@@ -5461,8 +5461,8 @@
 		(on_board yes)
 		(dnp no)
 		(fields_autoplaced no)
-		(uuid "8ead4970-734c-598e-8be5-8c721ccb0860")
-		(property "Reference" "#PWR157"
+		(uuid "52e9d3e0-b734-5345-9daa-11c44a2b88e2")
+		(property "Reference" "#PWR165"
 			(at 307.34 147.32 0)
 			(effects
 				(font
@@ -5480,12 +5480,12 @@
 			)
 		)
 		(pin "1"
-			(uuid "f51ed991-9cc5-57ff-9483-fce9fdb0190e")
+			(uuid "b16506c3-0fe3-53e6-8de3-8932abc8ad3a")
 		)
 		(instances
 			(project "SuperDRO-Controller"
 				(path "/83d5bcc4-facc-539f-bcc6-61d671b7476f/35b949f4-f7a3-5a72-93b8-9d7759ff31ed"
-					(reference "#PWR157")
+					(reference "#PWR165")
 					(unit 1)
 				)
 			)
@@ -5500,8 +5500,8 @@
 		(on_board yes)
 		(dnp no)
 		(fields_autoplaced no)
-		(uuid "fbbdda7c-8e09-50aa-a05c-ec0cbcdd3bbd")
-		(property "Reference" "#PWR158"
+		(uuid "62207cec-dbd3-569f-a36e-ee630e60d95c")
+		(property "Reference" "#PWR166"
 			(at 250.19 165.1 0)
 			(effects
 				(font
@@ -5519,12 +5519,12 @@
 			)
 		)
 		(pin "1"
-			(uuid "48263e2d-2a62-5dbe-ad8c-7f9826e84c4a")
+			(uuid "a4ecb6eb-ba27-5850-911c-b1bdd037a8f7")
 		)
 		(instances
 			(project "SuperDRO-Controller"
 				(path "/83d5bcc4-facc-539f-bcc6-61d671b7476f/35b949f4-f7a3-5a72-93b8-9d7759ff31ed"
-					(reference "#PWR158")
+					(reference "#PWR166")
 					(unit 1)
 				)
 			)
@@ -5833,8 +5833,8 @@
 		(on_board yes)
 		(dnp no)
 		(fields_autoplaced no)
-		(uuid "2e1b734a-4f2c-56e1-9231-c78be8adbcae")
-		(property "Reference" "#PWR159"
+		(uuid "cb026697-2eaa-580d-8dfe-04378eebeaec")
+		(property "Reference" "#PWR167"
 			(at 161.29 218.44 0)
 			(effects
 				(font
@@ -5852,12 +5852,12 @@
 			)
 		)
 		(pin "1"
-			(uuid "8d59fb51-4ef0-5dcc-bb01-ec2b665191d3")
+			(uuid "07acb159-c7be-5ffb-8c1c-016cab7698f4")
 		)
 		(instances
 			(project "SuperDRO-Controller"
 				(path "/83d5bcc4-facc-539f-bcc6-61d671b7476f/35b949f4-f7a3-5a72-93b8-9d7759ff31ed"
-					(reference "#PWR159")
+					(reference "#PWR167")
 					(unit 1)
 				)
 			)
@@ -5872,8 +5872,8 @@
 		(on_board yes)
 		(dnp no)
 		(fields_autoplaced no)
-		(uuid "58b81ea5-a96d-52b0-a1f1-0e66c4864361")
-		(property "Reference" "#PWR160"
+		(uuid "c2f8c4c8-5c18-58bf-a51a-33e8cd722d2f")
+		(property "Reference" "#PWR168"
 			(at 176.53 218.44 0)
 			(effects
 				(font
@@ -5891,12 +5891,12 @@
 			)
 		)
 		(pin "1"
-			(uuid "4e9def71-8f06-5e82-80a9-cc865c6a5fe6")
+			(uuid "9b5d95b6-bb5a-5700-8248-4b6cc9762d71")
 		)
 		(instances
 			(project "SuperDRO-Controller"
 				(path "/83d5bcc4-facc-539f-bcc6-61d671b7476f/35b949f4-f7a3-5a72-93b8-9d7759ff31ed"
-					(reference "#PWR160")
+					(reference "#PWR168")
 					(unit 1)
 				)
 			)
@@ -6233,8 +6233,8 @@
 		(on_board yes)
 		(dnp no)
 		(fields_autoplaced no)
-		(uuid "f29de5a7-2d92-5593-afa5-9df6a10be4f5")
-		(property "Reference" "#PWR161"
+		(uuid "fd14c976-7e94-563c-abc8-d06b29ed0dcf")
+		(property "Reference" "#PWR169"
 			(at 234.95 204.47 0)
 			(effects
 				(font
@@ -6252,12 +6252,12 @@
 			)
 		)
 		(pin "1"
-			(uuid "3f11dc66-317c-54d0-8adf-e031f869f36d")
+			(uuid "da96477a-0ee1-5395-81ea-26c2bd05c8a0")
 		)
 		(instances
 			(project "SuperDRO-Controller"
 				(path "/83d5bcc4-facc-539f-bcc6-61d671b7476f/35b949f4-f7a3-5a72-93b8-9d7759ff31ed"
-					(reference "#PWR161")
+					(reference "#PWR169")
 					(unit 1)
 				)
 			)
@@ -6272,8 +6272,8 @@
 		(on_board yes)
 		(dnp no)
 		(fields_autoplaced no)
-		(uuid "640cedcf-d922-5e8c-9e07-04bf0b1b2f4a")
-		(property "Reference" "#PWR162"
+		(uuid "25d28c8f-76ff-5bfb-a95b-089a2cc6d434")
+		(property "Reference" "#PWR170"
 			(at 259.08 204.47 0)
 			(effects
 				(font
@@ -6291,12 +6291,12 @@
 			)
 		)
 		(pin "1"
-			(uuid "d8878099-53a2-5e9a-937e-a040ccce963a")
+			(uuid "dacb552b-d4a2-52a9-9731-462d4e225562")
 		)
 		(instances
 			(project "SuperDRO-Controller"
 				(path "/83d5bcc4-facc-539f-bcc6-61d671b7476f/35b949f4-f7a3-5a72-93b8-9d7759ff31ed"
-					(reference "#PWR162")
+					(reference "#PWR170")
 					(unit 1)
 				)
 			)
@@ -6311,8 +6311,8 @@
 		(on_board yes)
 		(dnp no)
 		(fields_autoplaced no)
-		(uuid "c65ea064-bb95-52ca-8810-eafe9ffecc12")
-		(property "Reference" "#PWR163"
+		(uuid "fb7fd9e8-afe8-56b8-a998-2ef915399732")
+		(property "Reference" "#PWR171"
 			(at 283.21 204.47 0)
 			(effects
 				(font
@@ -6330,12 +6330,12 @@
 			)
 		)
 		(pin "1"
-			(uuid "02cd9a28-afb5-5b70-8ae5-782f355d5bc2")
+			(uuid "7b57df80-5324-5b4f-a316-683fe0da2a4f")
 		)
 		(instances
 			(project "SuperDRO-Controller"
 				(path "/83d5bcc4-facc-539f-bcc6-61d671b7476f/35b949f4-f7a3-5a72-93b8-9d7759ff31ed"
-					(reference "#PWR163")
+					(reference "#PWR171")
 					(unit 1)
 				)
 			)
@@ -6350,8 +6350,8 @@
 		(on_board yes)
 		(dnp no)
 		(fields_autoplaced no)
-		(uuid "f967b5ec-d892-55c2-a75c-0dc364fca412")
-		(property "Reference" "#PWR164"
+		(uuid "6166c97d-f848-54c4-b516-b4b46fe56e2a")
+		(property "Reference" "#PWR172"
 			(at 307.34 204.47 0)
 			(effects
 				(font
@@ -6369,12 +6369,12 @@
 			)
 		)
 		(pin "1"
-			(uuid "479545ae-23ee-59aa-85df-1f13f9cf41ba")
+			(uuid "a22d5503-123b-5dfd-84c7-2a7d2664c283")
 		)
 		(instances
 			(project "SuperDRO-Controller"
 				(path "/83d5bcc4-facc-539f-bcc6-61d671b7476f/35b949f4-f7a3-5a72-93b8-9d7759ff31ed"
-					(reference "#PWR164")
+					(reference "#PWR172")
 					(unit 1)
 				)
 			)
@@ -6389,8 +6389,8 @@
 		(on_board yes)
 		(dnp no)
 		(fields_autoplaced no)
-		(uuid "52e9d3e0-b734-5345-9daa-11c44a2b88e2")
-		(property "Reference" "#PWR165"
+		(uuid "8f078fa9-ed22-5539-bbf4-cf4882121a67")
+		(property "Reference" "#PWR173"
 			(at 237.49 223.52 0)
 			(effects
 				(font
@@ -6408,12 +6408,12 @@
 			)
 		)
 		(pin "1"
-			(uuid "b16506c3-0fe3-53e6-8de3-8932abc8ad3a")
+			(uuid "7573f6df-e56a-5eef-8fe5-dc8aa027dad3")
 		)
 		(instances
 			(project "SuperDRO-Controller"
 				(path "/83d5bcc4-facc-539f-bcc6-61d671b7476f/35b949f4-f7a3-5a72-93b8-9d7759ff31ed"
-					(reference "#PWR165")
+					(reference "#PWR173")
 					(unit 1)
 				)
 			)
@@ -6428,8 +6428,8 @@
 		(on_board yes)
 		(dnp no)
 		(fields_autoplaced no)
-		(uuid "62207cec-dbd3-569f-a36e-ee630e60d95c")
-		(property "Reference" "#PWR166"
+		(uuid "ba1162cf-0a8d-5075-acd8-94aba4608e13")
+		(property "Reference" "#PWR174"
 			(at 252.73 222.25 0)
 			(effects
 				(font
@@ -6447,12 +6447,12 @@
 			)
 		)
 		(pin "1"
-			(uuid "a4ecb6eb-ba27-5850-911c-b1bdd037a8f7")
+			(uuid "fbd77083-3ca9-5378-b6ee-78477bed5446")
 		)
 		(instances
 			(project "SuperDRO-Controller"
 				(path "/83d5bcc4-facc-539f-bcc6-61d671b7476f/35b949f4-f7a3-5a72-93b8-9d7759ff31ed"
-					(reference "#PWR166")
+					(reference "#PWR174")
 					(unit 1)
 				)
 			)
@@ -6467,8 +6467,8 @@
 		(on_board yes)
 		(dnp no)
 		(fields_autoplaced no)
-		(uuid "cb026697-2eaa-580d-8dfe-04378eebeaec")
-		(property "Reference" "#PWR167"
+		(uuid "c7ba5dfe-b219-5ff4-bfa5-ae5fb6b7e185")
+		(property "Reference" "#PWR175"
 			(at 281.94 218.44 0)
 			(effects
 				(font
@@ -6486,12 +6486,12 @@
 			)
 		)
 		(pin "1"
-			(uuid "07acb159-c7be-5ffb-8c1c-016cab7698f4")
+			(uuid "dc3cc4ba-9f5a-5d81-9572-3e548fad5476")
 		)
 		(instances
 			(project "SuperDRO-Controller"
 				(path "/83d5bcc4-facc-539f-bcc6-61d671b7476f/35b949f4-f7a3-5a72-93b8-9d7759ff31ed"
-					(reference "#PWR167")
+					(reference "#PWR175")
 					(unit 1)
 				)
 			)

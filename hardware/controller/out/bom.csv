@@ -16,7 +16,7 @@ LM2596S-5.0,U1,1,TO-263-5_TabPin3,,1.5089,1.5089,1.5089,"LCSC C10002, the highes
 1k,R3 R10 R11 R13 R15 R17 R19 R22,8,R_0603_1608Metric,,0.0240,0.0240,0.0240,,yes
 3.3 V green,D7,1,LED_0603_1608Metric,,0.0200,0.0200,0.0200,,yes
 330,R4 R5,2,R_0603_1608Metric,,0.0060,0.0060,0.0060,,yes
-100n,C7 C10 C11 C12 C13 C14 C15 C20 C21 C102 C103 C202 C203 C302 C303,15,C_0603_1608Metric,,0.1500,0.1500,0.1500,,yes
+100n,C7 C10 C11 C12 C13 C14 C15 C20 C21 C102 C103 C104 C202 C203 C204 C302 C303 C304,18,C_0603_1608Metric,,0.1800,0.1800,0.1800,,yes
 M3,H1 H2 H3 H4,4,MountingHole_3.2mm_M3_Pad_Via,,0.0000,0.0000,0.0000,copper on the board,
 1M,R6,1,R_0603_1608Metric,,0.0030,0.0030,0.0030,,yes
 10n 100V,C8,1,C_0603_1608Metric,,0.0100,0.0100,0.0100,,yes
@@ -28,9 +28,9 @@ VREF,TP4,1,TestPoint_Pad_D1.5mm,,0.0000,0.0000,0.0000,copper on the board,
 GND,TP6,1,TestPoint_Pad_D1.5mm,,0.0000,0.0000,0.0000,copper on the board,
 SPINDLE ENCODER,J101,1,"PhoenixContact_MC_1,5_9-G-3.5_1x09_P3.50mm_Horizontal",,0.3500,0.3500,0.3500,,yes
 0.5 A hold,F2 F101 F201 F301,4,Fuse_1206_3216Metric,,0.3200,0.3200,0.3200,,yes
-SP0502BAHT,D101 D102 D103 D201 D202 D203 D301 D302 D303,9,SOT-23,,1.4661,1.4661,1.4661,LCSC C207261,
+SP0502BAHT,D16 D101 D102 D103 D201 D202 D203 D301 D302 D303,10,SOT-23,,1.6290,1.6290,1.6290,LCSC C207261,
 AM26LV32,U101 U201 U301,3,SOIC-16_3.9x9.9mm_P1.27mm,,2.2059,1.8867,1.6641,"LCSC C524786, other copies of the page up to 1.76",
-RS-422 = ON,SW101 SW201 SW301,3,SW_DIP_SPSTx03_Slide_6.7x9.18mm_W8.61mm_P2.54mm_LowProfile,,1.1700,0.9090,0.8010,,yes
+RS-422: close,JP101 JP102 JP103 JP201 JP202 JP203 JP301 JP302 JP303,9,SolderJumper-2_P1.3mm_Open_RoundedPad1.0x1.5mm,,0.0000,0.0000,0.0000,copper on the board,
 2k2,R14 R16 R18 R101 R102 R103 R104 R105 R106 R201 R202 R203 R204 R205 R206 R301 R302 R303 R304 R305 R306,21,R_0603_1608Metric,,0.0630,0.0630,0.0630,,yes
 120,R107 R108 R109 R207 R208 R209 R307 R308 R309,9,R_0603_1608Metric,,0.0270,0.0270,0.0270,,yes
 X SCALE,J201,1,"PhoenixContact_MC_1,5_9-G-3.5_1x09_P3.50mm_Horizontal",,0.3500,0.3500,0.3500,,yes
@@ -46,9 +46,9 @@ BUTTONS,J4,1,"PhoenixContact_MC_1,5_4-G-3.5_1x04_P3.50mm_Horizontal",,0.1700,0.1
 OVERRIDE 10k,J5,1,"PhoenixContact_MC_1,5_3-G-3.5_1x03_P3.50mm_Horizontal",,0.1300,0.1300,0.1300,,yes
 100,R20,1,R_0603_1608Metric,,0.0030,0.0030,0.0030,,yes
 100k,R21,1,R_0603_1608Metric,,0.0030,0.0030,0.0030,,yes
-ESDA6V1-5SC6,D10 D11 D12,3,SOT-23-6,,0.9378,0.9378,0.7689,"LCSC C6650, the highest of several copies",
+ESDA6V1-5SC6,D10 D11 D12 D15,4,SOT-23-6,,1.2504,1.2504,1.0252,"LCSC C6650, the highest of several copies",
 SN74LV541ATDW,U3 U4,2,SOIC-20W_7.5x12.8mm_P1.27mm,,2.2600,2.2600,2.2600,,yes
-47,R50 R51 R52 R53 R54 R70 R71 R72,8,R_0603_1608Metric,,0.0240,0.0240,0.0240,,yes
+10,R50 R51 R52 R53 R54 R70 R71 R72,8,R_0603_1608Metric,,0.0240,0.0240,0.0240,,yes
 Z DRIVE,J6,1,"PhoenixContact_MC_1,5_8-G-3.5_1x08_P3.50mm_Horizontal",,0.3200,0.3200,0.3200,,yes
 X DRIVE,J7,1,"PhoenixContact_MC_1,5_8-G-3.5_1x08_P3.50mm_Horizontal",,0.3200,0.3200,0.3200,,yes
 SPINDLE INVERTER,J8,1,"PhoenixContact_MC_1,5_4-G-3.5_1x04_P3.50mm_Horizontal",,0.1700,0.1700,0.1700,,yes
@@ -65,6 +65,6 @@ TLP291,U5 U6,2,SOIC-4_4.55x2.6mm_P1.27mm,,0.7492,0.7492,0.7492,,yes
 "Cable plug, 3 terminals",,1,,,0.1500,0.1500,0.1500,,yes
 "Cable plug, 2 terminals, 5.08 mm",,1,,,0.2000,0.2000,0.2000,,yes
 Assembly set-up and stencil (Economic),,,,,4.8550,1.9420,0.4855,jlcpcb.com/help/article/pcb-assembly-price,
-"Loading 16 kinds of part not kept on the machine, 3.07 each",,,,,24.5600,9.8240,2.4560,,yes
-391 SMD joints,,391,,,0.6256,0.6256,0.6256,jlcpcb.com/help/article/pcb-assembly-price,
-"contingency, 20 % on parts",,,,,4.4782,4.2751,4.1752,,yes
+"Loading 15 kinds of part not kept on the machine, 3.07 each",,,,,23.0250,9.2100,2.3025,,yes
+388 SMD joints,,388,,,0.6208,0.6208,0.6208,jlcpcb.com/help/article/pcb-assembly-price,
+"contingency, 20 % on parts",,,,,4.3453,4.1944,4.1049,,yes

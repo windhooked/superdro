@@ -6,7 +6,9 @@
     "design_settings": {
       "rules": {
         "min_through_hole_diameter": 0.3,
-        "min_resolved_spokes": 1
+        "min_resolved_spokes": 1,
+        "min_track_width": 0.2,
+        "min_via_diameter": 0.5
       }
     }
   },
