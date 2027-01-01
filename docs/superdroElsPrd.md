@@ -206,8 +206,8 @@ All originally-open questions are answered. Layer B binds to these values; see [
 | 2 | C-axis (VFD) pins | GP18=step, GP19=dir (no VFD fault-input wired) |
 | 3 | VFD electrical | 5 V opto, ≥5 µs pulse width; external 3.3→5 V level shift |
 | 4 | Soft-limit behavior | FAULT on crossing; no auto-stop, no early-warning event |
-| 5 | Z max step rate | 200 kHz |
-| 6 | X max step rate | 200 kHz |
+| 5 | Z max step rate | 150 kHz (was 200 kHz, before the 4 µs step pulse) |
+| 6 | X max step rate | 150 kHz (symmetric with Z) |
 | 7 | VFD / C-axis max rate | 10 kHz |
 | 8 | Config schema | Extend `config_t` in place; zero-fill tail + field-level defaults on load |
 

@@ -6,7 +6,8 @@
 #define LOOP_US     10        // one pass of the Core 0 loop
 #define CPR         4000
 #define FIFO        4
-#define FIXED_CYC   315u      // step pulse + PIO overhead
+#define FIXED_CYC   503u      // step pulse + PIO overhead
+#define LOW_CYC     310u      // shortest delay, for the pause after the pulse
 
 // ---- Simulated step generator ----
 
@@ -82,7 +83,7 @@ bool stepper_push(stepper_axis_t a, uint32_t d) {
     return true;
 }
 bool stepper_push_period(stepper_axis_t a, uint32_t p) {
-    return stepper_push(a, p > FIXED_CYC ? p - FIXED_CYC : 0);
+    return stepper_push(a, p > FIXED_CYC + LOW_CYC ? p - FIXED_CYC : LOW_CYC);
 }
 bool stepper_queue_empty(stepper_axis_t a)      { return sim[a].count == 0; }
 uint stepper_fifo_free(stepper_axis_t a)        { return (uint)(FIFO - sim[a].count); }

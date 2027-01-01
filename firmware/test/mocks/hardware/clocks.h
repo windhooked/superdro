@@ -9,7 +9,7 @@ typedef enum {
 
 static inline uint32_t clock_get_hz(clock_handle_t clock) {
     (void)clock;
-    return 133000000; // 133 MHz (RP2040 default)
+    return 125000000; // the SDK's default for the RP2040
 }
 
 #endif // MOCK_HARDWARE_CLOCKS_H

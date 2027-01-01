@@ -9,11 +9,10 @@
 ;   - Y register holds pulse width constant (loaded by stepper.c before the SM starts,
 ;     never modified)
 ;
-; Timing at 133 MHz (no clock divider):
-;   - Each cycle = 7.52 ns
-;   - Pulse width: Y+2 cycles (Y=331 → 2.50 µs, safe for CL57T ≥2.5 µs)
-;   - Period (low phase): X+2 cycles from FIFO value
-;   - Total per step: X + Y + 5 overhead cycles
+; Timing at 125 MHz (no clock divider), each cycle = 8 ns:
+;   - Pulse width (high): Y+2 cycles (Y=498 -> 4.00 us; the CL57T needs at least 2.5 us)
+;   - Low: X+3 cycles, X = FIFO value
+;   - Total per step: X + Y + 5 cycles
 
 .program stepper
 .side_set 1
@@ -27,24 +26,3 @@ pulse_loop:
 period_loop:
     jmp x--, period_loop side 0   ; [5] Count down inter-step period, pin LOW.
 .wrap
-
-% c-sdk {
-#include "hardware/clocks.h"
-
-#define STEPPER_PULSE_WIDTH_US  2.5f
-#define STEPPER_OVERHEAD_CYCLES 5   // pull + 2×mov + 2× jmp-fall-through
-
-// Calculate the X delay value for a given step frequency.
-// Returns the value to push to the TX FIFO.
-static inline uint32_t stepper_calc_delay(float steps_per_sec) {
-    uint32_t sys_hz = clock_get_hz(clk_sys);
-    uint32_t pulse_cycles = (uint32_t)(STEPPER_PULSE_WIDTH_US * (float)sys_hz / 1e6f);
-    uint32_t total_cycles = (uint32_t)((float)sys_hz / steps_per_sec);
-
-    if (total_cycles <= (pulse_cycles + STEPPER_OVERHEAD_CYCLES)) {
-        return 0;  // maximum speed — minimum period
-    }
-    return total_cycles - pulse_cycles - STEPPER_OVERHEAD_CYCLES;
-}
-
-%}

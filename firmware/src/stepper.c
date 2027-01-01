@@ -69,13 +69,9 @@ static void init_axis(axis_hw_t *ax, float pulse_width_us) {
 void stepper_init(void) {
     s_offset = pio_add_program(STEPPER_PIO, &stepper_program);
 
-    float z_pw = 2.5f;
-    float x_pw = 2.5f;
-    float c_pw = C_PULSE_WIDTH_US;
-
-    init_axis(&g_axes[AXIS_Z], z_pw);
-    init_axis(&g_axes[AXIS_X], x_pw);
-    init_axis(&g_axes[AXIS_C], c_pw);
+    init_axis(&g_axes[AXIS_Z], STEPPER_PULSE_US);
+    init_axis(&g_axes[AXIS_X], STEPPER_PULSE_US);
+    init_axis(&g_axes[AXIS_C], C_PULSE_WIDTH_US);
 }
 
 void __not_in_flash_func(stepper_enable)(stepper_axis_t axis, bool en) {
@@ -102,11 +98,14 @@ bool __not_in_flash_func(stepper_push)(stepper_axis_t axis, uint32_t delay_cycle
 
 // Pulse (Y + 2 cycles) plus the remaining 3 cycles of the PIO loop
 #define STEP_FIXED_CYCLES(pulse_us) ((uint32_t)((pulse_us) * (SYS_HZ / 1000000u)) + 3u)
+// Those 3 cycles are low too, so this keeps the output low for STEPPER_MIN_LOW_US
+#define MIN_DELAY_CYCLES ((uint32_t)(STEPPER_MIN_LOW_US * (SYS_HZ / 1000000u)) + 1u - 3u)
 
 bool __not_in_flash_func(stepper_push_period)(stepper_axis_t axis, uint32_t period_cycles) {
     uint32_t fixed = (axis == AXIS_C) ? STEP_FIXED_CYCLES(C_PULSE_WIDTH_US)
-                                      : STEP_FIXED_CYCLES(STEPPER_PULSE_WIDTH_US);
-    return stepper_push(axis, period_cycles > fixed ? period_cycles - fixed : 0u);
+                                      : STEP_FIXED_CYCLES(STEPPER_PULSE_US);
+    uint32_t least = fixed + MIN_DELAY_CYCLES;
+    return stepper_push(axis, (period_cycles > least ? period_cycles : least) - fixed);
 }
 
 bool __not_in_flash_func(stepper_queue_empty)(stepper_axis_t axis) {

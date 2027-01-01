@@ -25,11 +25,16 @@ static uint32_t *reg(sim_sm_t *s, uint n) {
 }
 
 static void set_pin(sim_sm_t *s, bool level) {
-    if (level && !s->pin) { s->rise = sim_now; s->pulses++; }
+    if (level && !s->pin) {
+        if (s->pulses > 0 && sim_now - s->fall < s->gap) s->gap = (uint32_t)(sim_now - s->fall);
+        s->rise = sim_now;
+        s->pulses++;
+    }
     if (!level && s->pin) {
         uint32_t w = (uint32_t)(sim_now - s->rise);
         if (w < s->shortest) s->shortest = w;
         if (w > s->longest)  s->longest  = w;
+        s->fall = sim_now;
     }
     s->pin = level;
 }
@@ -87,7 +92,7 @@ static struct { stepper_axis_t axis; uint32_t width; } k_axes[] = {
 };
 
 static void clear_results(void) {
-    for (int i = 0; i < 4; i++) { sim_sm[i].pulses = 0; sim_sm[i].shortest = UINT32_MAX; sim_sm[i].longest = 0; }
+    for (int i = 0; i < 4; i++) { sim_sm[i].pulses = 0; sim_sm[i].shortest = UINT32_MAX; sim_sm[i].longest = 0; sim_sm[i].gap = UINT32_MAX; }
 }
 static void setup(int cpu_cycles) {
     memset(sim_sm, 0, sizeof(sim_sm));
@@ -113,6 +118,20 @@ TEST(test_one_pulse_per_step) {
         const sim_sm_t *s = &sim_sm[a];
         assert(s->pulses == 4 && stepper_queue_empty(k_axes[a].axis));
         assert(s->shortest == k_axes[a].width && s->longest == k_axes[a].width);
+    }
+}
+
+// However short the period, the drive sees a whole pulse and a whole pause
+TEST(test_pause_between_pulses) {
+    const uint32_t periods[] = {0, 100, 503, 504, 625, 812, 813, 814, 125000000u / STEPPER_MAX_RATE};
+    for (int a = 0; a < 3; a++) for (unsigned p = 0; p < sizeof(periods) / sizeof(periods[0]); p++) {
+        setup(8);
+        for (int i = 0; i < 4; i++) assert(stepper_push_period(k_axes[a].axis, periods[p]));
+        sim_run(5000);
+        const sim_sm_t *s = &sim_sm[a];
+        assert(s->pulses == 4);
+        assert(s->shortest == k_axes[a].width && s->longest == k_axes[a].width);
+        assert((float)s->gap >= 2.5f * (float)clock_get_hz(clk_sys) / 1e6f);
     }
 }
 
@@ -148,11 +167,12 @@ TEST(test_stop_at_rest_makes_no_pulse) {
 
 int main(void) {
     config_load();
-    k_axes[0].width = k_axes[1].width = CYCLES(2.5f);
+    k_axes[0].width = k_axes[1].width = CYCLES(4.0f);
     k_axes[2].width = CYCLES(5.0f);
     printf("Step pulse tests:\n");
     RUN(test_no_pulse_at_power_up);
     RUN(test_one_pulse_per_step);
+    RUN(test_pause_between_pulses);
     RUN(test_stop_at_rest_makes_no_pulse);
     RUN(test_stop_makes_no_stray_pulse);
     printf("All step pulse tests passed!\n\n");

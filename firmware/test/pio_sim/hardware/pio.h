@@ -15,9 +15,10 @@ typedef struct sim_sm {
     uint32_t fifo[4];
     int      level;
     // Results
-    uint64_t rise;               // time of the last rising edge
+    uint64_t rise, fall;         // time of the last rising and falling edge
     int      pulses;
     uint32_t shortest, longest;  // pulse widths, cycles
+    uint32_t gap;                // shortest pause between two pulses, cycles
 } sim_sm_t;
 
 typedef struct pio_hw *PIO;

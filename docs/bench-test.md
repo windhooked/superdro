@@ -113,7 +113,7 @@ GP14 joined to 0 V, nothing else connected. Load the firmware and connect it to 
 - [ ] Jogs start and stop softly and never pass the travel limits
 - [ ] No pulse when the Pico starts, restarts or loses power
 
-The firmware makes 2.5 µs pulses, exactly the CL57T's minimum. Lengthening them to 4 µs before this stage gives some margin.
+The firmware makes 4 µs pulses, at least 2.5 µs apart. The CL57T asks for at least 2.5 µs.
 
 ### Stage 4 — Following the spindle
 
