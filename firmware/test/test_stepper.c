@@ -146,14 +146,14 @@ TEST(test_push_period_allows_for_pulse) {
     config_load();
     stepper_init();
 
-    // PIO adds 315 cycles per step on Z/X (2.5 us pulse) and 628 on C (5 us)
+    // PIO adds 503 cycles per step on Z/X (4 us pulse) and 628 on C (5 us)
     assert(stepper_push_period(AXIS_Z, 15000));
-    assert(_mock_tx_fifo_data[0][_mock_tx_fifo_count[0] - 1] == 15000 - 315);
+    assert(_mock_tx_fifo_data[0][_mock_tx_fifo_count[0] - 1] == 15000 - 503);
     assert(stepper_push_period(AXIS_C, 15000));
     assert(_mock_tx_fifo_data[2][_mock_tx_fifo_count[2] - 1] == 15000 - 628);
-    // Shorter than the pulse itself: as fast as possible, no wrap-around
+    // Too short for the pulse: as fast as the drive allows, 2.5 us low (X + 3 cycles)
     assert(stepper_push_period(AXIS_Z, 100));
-    assert(_mock_tx_fifo_data[0][_mock_tx_fifo_count[0] - 1] == 0);
+    assert(_mock_tx_fifo_data[0][_mock_tx_fifo_count[0] - 1] == 310);
 }
 
 TEST(test_zero_position) {

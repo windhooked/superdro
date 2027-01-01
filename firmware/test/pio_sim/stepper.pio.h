@@ -4,8 +4,6 @@
 
 #include "hardware/pio.h"
 
-#define STEPPER_PULSE_WIDTH_US  2.5f
-
 static const uint16_t stepper_program_instructions[] = {
     0x80a0,  // 0: pull block      side 0
     0xb022,  // 1: mov  x, y       side 1

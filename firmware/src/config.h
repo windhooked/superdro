@@ -42,8 +42,8 @@ typedef struct {
     float    thread_compound_angle;
 
     // ELS — per-axis max step rates (steps/sec)
-    uint32_t z_max_step_rate;           // default: 200000
-    uint32_t x_max_step_rate;           // default: 200000
+    uint32_t z_max_step_rate;           // default and most: STEPPER_MAX_RATE
+    uint32_t x_max_step_rate;           // default and most: STEPPER_MAX_RATE
     uint32_t c_max_step_rate;           // default: 10000 (VFD opto limit)
 
     // Unused: limits come from {z,x}_travel_{min,max}_mm (see travel.h). Kept so that

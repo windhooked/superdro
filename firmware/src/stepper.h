@@ -7,6 +7,11 @@
 
 #define STEPPER_FIFO_DEPTH  4
 
+// Step timing of the Z and X drives. The CL57T needs at least 2.5 us high and 2.5 us low.
+#define STEPPER_PULSE_US    4.0f
+#define STEPPER_MIN_LOW_US  2.5f      // all axes
+#define STEPPER_MAX_RATE    150000u   // steps/s: pulse and pause fit, with a little to spare
+
 // Initialize all three stepper axes (PIO1 SM0=Z, SM1=X, SM2=C).
 // Loads the stepper PIO program once; configures per-axis pulse widths.
 // Call before els_fsm_init. Not ISR-safe.
@@ -26,7 +31,8 @@ void stepper_set_dir(stepper_axis_t axis, bool forward);
 bool stepper_push(stepper_axis_t axis, uint32_t delay_cycles);
 
 // Queue one step lasting `period_cycles` in total, i.e. including the step pulse
-// and the PIO overhead that stepper_push() adds on top of its delay.
+// and the PIO overhead that stepper_push() adds on top of its delay. A period too short
+// for the pulse and STEPPER_MIN_LOW_US is lengthened.
 // Returns false if the FIFO is full.
 // Core 0. __not_in_flash_func.
 bool stepper_push_period(stepper_axis_t axis, uint32_t period_cycles);

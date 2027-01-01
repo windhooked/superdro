@@ -66,7 +66,7 @@ func newSimMachine() *simMachine {
 			"spindle_max_rpm":       3500,
 			"z_scale_resolution_mm": 0.005, "z_leadscrew_pitch_mm": 6, "z_steps_per_rev": 1000,
 			"z_belt_ratio": 1, "z_max_speed_mm_s": 50, "z_accel_mm_s2": 100, "z_backlash_mm": 0,
-			"z_travel_min_mm": -500, "z_travel_max_mm": 0, "z_max_step_rate": 200000,
+			"z_travel_min_mm": -500, "z_travel_max_mm": 0, "z_max_step_rate": 150000,
 			"x_scale_resolution_mm": 0.005, "x_steps_per_rev": 1000, "x_leadscrew_pitch_mm": 3,
 			"x_belt_ratio": 1, "x_travel_min_mm": -200, "x_travel_max_mm": 0,
 			"x_max_speed_mm_s": 20, "x_accel_mm_s2": 100, "x_backlash_mm": 0, "position_tolerance_mm": 0.03,

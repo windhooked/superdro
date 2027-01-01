@@ -583,8 +583,8 @@ const els_status_t *els_status_read(void);
 // — append to existing machine_config_t struct —
 
 // Per-axis step rate ceilings (steps/sec)
-uint32_t z_max_step_rate;  // default: 200000
-uint32_t x_max_step_rate;  // default: 200000
+uint32_t z_max_step_rate;  // default and most: 150000
+uint32_t x_max_step_rate;  // default and most: 150000
 uint32_t c_max_step_rate;  // default: 10000 (VFD opto limit)
 
 // Unused, kept for the flash layout. Limits come from {z,x}_travel_{min,max}_mm and
@@ -623,7 +623,7 @@ struct {
 } thread_table[64];
 ```
 
-`config_load` must zero-fill any tail bytes when reading a blob shorter than `sizeof(machine_config_t)`, then apply field-level defaults for any zero-valued ELS fields (zero `z_max_step_rate` → 200000, etc.).
+`config_load` must zero-fill any tail bytes when reading a blob shorter than `sizeof(machine_config_t)`, then apply field-level defaults for any zero-valued ELS fields (zero `z_max_step_rate` → 150000, etc.).
 
 ---
 

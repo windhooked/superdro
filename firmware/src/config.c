@@ -1,4 +1,5 @@
 #include "config.h"
+#include "stepper.h"
 #include <string.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -58,8 +59,8 @@ static void config_set_defaults(void) {
         .thread_compound_angle  = 29.5f,
 
         // ELS step rate limits
-        .z_max_step_rate        = 200000,
-        .x_max_step_rate        = 200000,
+        .z_max_step_rate        = STEPPER_MAX_RATE,
+        .x_max_step_rate        = STEPPER_MAX_RATE,
         .c_max_step_rate        = 10000,
 
         // Soft limits disabled by default
@@ -117,6 +118,10 @@ void config_recalculate(void) {
     }
     g_config.spindle_counts_per_rev =
         (uint32_t)g_config.spindle_ppr * g_config.spindle_quadrature;
+
+    // Settings saved when the step pulse was shorter allow more than the outputs can do
+    if (g_config.z_max_step_rate > STEPPER_MAX_RATE) g_config.z_max_step_rate = STEPPER_MAX_RATE;
+    if (g_config.x_max_step_rate > STEPPER_MAX_RATE) g_config.x_max_step_rate = STEPPER_MAX_RATE;
 
     // Derive ramp min delays from max step rates (sys_hz / max_rate)
     if (g_config.z_max_step_rate > 0)

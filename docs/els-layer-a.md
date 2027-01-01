@@ -114,9 +114,9 @@ Avoid spinlocks in Core 0's hot path unconditionally — `spin_lock_blocking` ca
 
 ### 3.5 Stepper PIO TX FIFO underrun
 
-At steady-state, Core 0 feeds one step per Bresenham overflow. TX FIFO depth 4 means Core 0 has up to 4-step headroom against its own jitter. At 200 kHz max step rate that's 20 µs of slack — comparable to typical Core 0 loop jitter.
+At steady-state, Core 0 feeds one step per Bresenham overflow. TX FIFO depth 4 means Core 0 has up to 4-step headroom against its own jitter. At 150 kHz max step rate that's 27 µs of slack — comparable to typical Core 0 loop jitter.
 
-Not an issue at realistic threading ratios. At jog mode's peak step rate (driver max, likely ≤200 kHz for a CL57T), still fine.
+Not an issue at realistic threading ratios. At jog mode's peak step rate (limited to 150 kHz), still fine.
 
 If Layer A finds a corner case where the feeder undershoots (e.g. very high ratio pushing peak instantaneous rate above steady-state), DMA-feed the stepper PIO as well. Document as an escalation path, not a day-one design choice.
 
@@ -161,8 +161,8 @@ Layer B binds to these values. If any of them changes, Layer B must be revisited
 | 2 | C-axis (VFD) pins | GP18=step, GP19=dir. No VFD fault-input wired (deferred) |
 | 3 | VFD electrical | 5 V opto-input, ≥5 µs pulse width. External 3.3 V→5 V level shift required — document the buffer circuit in the wiring BOM |
 | 4 | Soft-limit behavior | FAULT on the step that would cross; no pre-fault auto-stop, no early-warning event |
-| 5 | Z max step rate | 200 kHz (matches existing cap in [`els.c:44`](../firmware/src/els.c#L44)) |
-| 6 | X max step rate | 200 kHz (symmetric with Z) |
+| 5 | Z max step rate | 150 kHz (`STEPPER_MAX_RATE`; was 200 kHz, before the 4 µs step pulse) |
+| 6 | X max step rate | 150 kHz (symmetric with Z) |
 | 7 | VFD max rate | 10 kHz (typical opto-input ceiling) |
 | 8 | Config schema | Extend `config_t` in place; missing-field defaults on load from flash. No schema-version bump |
 

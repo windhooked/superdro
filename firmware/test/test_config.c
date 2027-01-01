@@ -7,6 +7,7 @@
 #include <stdlib.h>
 #include <math.h>
 #include "config.h"
+#include "stepper.h"
 #include "hardware/flash.h"
 
 #define ASSERT_FLOAT_EQ(a, b, eps) \
@@ -189,6 +190,19 @@ TEST(test_version_1_settings_are_kept) {
     ASSERT_FLOAT_EQ(config_get_all()->z_leadscrew_pitch_mm, 6.0f, 0.001f);
 }
 
+// Saved when the step pulse was shorter: 200,000 steps/s no longer fit
+TEST(test_saved_step_rate_is_limited) {
+    reset_flash();
+    config_load();
+    assert(config_get_all()->z_max_step_rate == STEPPER_MAX_RATE);
+    config_get_mutable()->z_max_step_rate = 200000;
+    config_get_mutable()->x_max_step_rate = 90000;
+    config_save();
+    assert(config_load());
+    assert(config_get_all()->z_max_step_rate == STEPPER_MAX_RATE);
+    assert(config_get_all()->x_max_step_rate == 90000);      // a lower one is kept
+}
+
 int main(void) {
     printf("Config tests:\n");
     RUN(test_defaults_loaded);
@@ -203,6 +217,7 @@ int main(void) {
     RUN(test_kv_set_unknown_key);
     RUN(test_save_and_reload);
     RUN(test_version_1_settings_are_kept);
+    RUN(test_saved_step_rate_is_limited);
     RUN(test_config_list_callback);
     RUN(test_belt_ratio_affects_steps_per_mm);
     printf("All config tests passed!\n\n");
